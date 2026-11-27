@@ -1,0 +1,5 @@
+node_modules/
+.rsi/
+.scratch/
+.env
+.env.*
