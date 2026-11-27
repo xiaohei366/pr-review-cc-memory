@@ -1,0 +1,353 @@
+{
+  "experimentId": "cc-memory-fork-20261128-03",
+  "target": "xiaohei366/ember-rsi",
+  "parent": "9fae9af747870589d29726630b4aa96bb4a17c78",
+  "accepted": true,
+  "baselineMeasurementRef": "measurement-4b815b9f3b3c9906dde068e92652ff2f67d106a473b330b379e8894a399c84c6",
+  "candidateRef": "candidate-10cfd5fa8e6e28088ae9841eb5817f0f",
+  "decisionRef": "artifact:9371c18339b2feac49baa9387104821b66a39da9cce4a69c7a7a696261c93882",
+  "incumbentRef": "candidate-c3524efedcd6434991c5e24253c96531",
+  "lastMeasurementRef": "measurement-2fbe926dfa0b3efe37761ec86e502cce18fbfacda9a2230cbe1ae6c53aa7030e",
+  "measurementRef": "measurement-2fbe926dfa0b3efe37761ec86e502cce18fbfacda9a2230cbe1ae6c53aa7030e",
+  "rounds": 1,
+  "baseline": {
+    "bytes": 741,
+    "noise": 0,
+    "recall": 0.5
+  },
+  "selected": {
+    "bytes": 625,
+    "noise": 0,
+    "recall": 0.5
+  },
+  "last": {
+    "bytes": 625,
+    "noise": 0,
+    "recall": 0.5
+  },
+  "sources": [
+    "inbox/2026-11-18/maintainer-7a5f480a0b92d0b1.md",
+    "inbox/2026-11-19/maintainer-cd379cc5dda1aef4.md",
+    "inbox/2026-11-20/maintainer-98becffb6c1c7eb0.md",
+    "xiaohei366/ember-rsi#19",
+    "xiaohei366/ember-rsi#20"
+  ],
+  "cases": [
+    "84",
+    "88",
+    "90"
+  ],
+  "usage": {
+    "evaluationRuns": 1,
+    "modelCalls": 6,
+    "operations": 21
+  },
+  "artifactRef": "artifact:5ac8707783484ed1aeff7dfea5a4a6d63d5fdcbd07e180e47404fb3854955b88",
+  "publication": {
+    "url": "https://github.com/xiaohei366/ember-rsi/pull/28",
+    "head": "49cbb5c5fd3f1f58357672d4d18b78e631a28b7a"
+  },
+  "measurements": [
+    {
+      "ref": "measurement-4b815b9f3b3c9906dde068e92652ff2f67d106a473b330b379e8894a399c84c6",
+      "candidate": "candidate-c3524efedcd6434991c5e24253c96531",
+      "started": "2026-11-27T17:55:11.991Z",
+      "finished": "2026-11-27T17:55:12.013Z",
+      "comparisonKey": "041d1b3ac077299a8bef570fd838474798b284ca26a771d4615051be8ccc320e",
+      "metrics": {
+        "bytes": 741,
+        "noise": 0,
+        "recall": 0.5
+      },
+      "conditions": {
+        "cohortDigest": "cb351fab193b3ee09f7203543aefe541ad380b22ca0066eeda267fca1ba78b12",
+        "effort": "xhigh",
+        "implementationDigest": "3e6c937f667c7dcebcd42dbbb5a9c29d478d6fb580ed58e30feee4c8d13bad9c",
+        "model": "gpt-6.2-sol",
+        "promptDigest": "75502494031c4ff8c54adede55b2ff6a0acbd58165d5cf9f8944ca698cb2674a",
+        "temperature": "native-cli-default"
+      },
+      "provenance": {
+        "cacheHit": true,
+        "caseCount": 3,
+        "sdkRunId": "e71282f5-9cc4-4c59-ab8a-05effc41c60c",
+        "skillDigest": "abc2acd478006bd3128d483edbc174ffe3303c0494a2465eee3a0f7e6ced580f"
+      },
+      "cohort": [
+        {
+          "pr": "84",
+          "hits": 0,
+          "confirmed": 0,
+          "noise": 0
+        },
+        {
+          "pr": "88",
+          "hits": 0,
+          "confirmed": 1,
+          "noise": 0
+        },
+        {
+          "pr": "90",
+          "hits": 1,
+          "confirmed": 1,
+          "noise": 0
+        }
+      ]
+    },
+    {
+      "ref": "measurement-2fbe926dfa0b3efe37761ec86e502cce18fbfacda9a2230cbe1ae6c53aa7030e",
+      "candidate": "candidate-10cfd5fa8e6e28088ae9841eb5817f0f",
+      "started": "2026-11-27T17:57:46.822Z",
+      "finished": "2026-11-27T18:04:43.424Z",
+      "comparisonKey": "041d1b3ac077299a8bef570fd838474798b284ca26a771d4615051be8ccc320e",
+      "metrics": {
+        "bytes": 625,
+        "noise": 0,
+        "recall": 0.5
+      },
+      "conditions": {
+        "cohortDigest": "cb351fab193b3ee09f7203543aefe541ad380b22ca0066eeda267fca1ba78b12",
+        "effort": "xhigh",
+        "implementationDigest": "3e6c937f667c7dcebcd42dbbb5a9c29d478d6fb580ed58e30feee4c8d13bad9c",
+        "model": "gpt-6.2-sol",
+        "promptDigest": "75502494031c4ff8c54adede55b2ff6a0acbd58165d5cf9f8944ca698cb2674a",
+        "temperature": "native-cli-default"
+      },
+      "provenance": {
+        "cacheHit": false,
+        "caseCount": 3,
+        "sdkRunId": "ed983e9f-75af-4039-863b-e267e9240bde",
+        "skillDigest": "31c6a50d8e23ba10b3530a59d8ebef66b7f5750ebfa178bc8815aff2ed73e7b4"
+      },
+      "cohort": [
+        {
+          "pr": "84",
+          "hits": 0,
+          "confirmed": 0,
+          "noise": 0
+        },
+        {
+          "pr": "88",
+          "hits": 0,
+          "confirmed": 1,
+          "noise": 0
+        },
+        {
+          "pr": "90",
+          "hits": 1,
+          "confirmed": 1,
+          "noise": 0
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "callId": "call-ad24ae33660b80e593a89e65b3f045de",
+      "parentCallId": "root",
+      "pluginId": "application.skill",
+      "path": "initialize",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:11.975Z",
+      "finishedAt": "2026-11-27T17:55:11.982Z"
+    },
+    {
+      "callId": "call-0442870d3dca0f143a08461aace1ab42",
+      "parentCallId": "root",
+      "pluginId": "evaluator.pr-review",
+      "path": "steps/baseline",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:11.989Z",
+      "finishedAt": "2026-11-27T17:55:12.051Z"
+    },
+    {
+      "callId": "call-6a2566f2b28e9195499929c1e3811163",
+      "parentCallId": "call-0442870d3dca0f143a08461aace1ab42",
+      "pluginId": "application.skill",
+      "path": "acquire",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:11.993Z",
+      "finishedAt": "2026-11-27T17:55:11.999Z"
+    },
+    {
+      "callId": "call-bed3fe97464fb1bd90004f364406542a",
+      "parentCallId": "call-0442870d3dca0f143a08461aace1ab42",
+      "pluginId": "application.skill",
+      "path": "release",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:12.042Z",
+      "finishedAt": "2026-11-27T17:55:12.049Z"
+    },
+    {
+      "callId": "call-c62881a2b7f0b5915799aa5c6173a09b",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-e8c1767f905b36b13ab62f5b3a826bc67b9732a4ebe541a10e31f5fcc0c7e6ce/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:12.066Z",
+      "finishedAt": "2026-11-27T17:55:56.801Z"
+    },
+    {
+      "callId": "call-9e25c497bec7fc6f0cb8f1b40be76403",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-989f0c41b2c23e2b69432dcf2cec1c58d328d77cffc6e204e653728ef55eca0f/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:12.067Z",
+      "finishedAt": "2026-11-27T17:55:46.612Z"
+    },
+    {
+      "callId": "call-365222edf4a5c9d074ef2b102e69ef2b",
+      "parentCallId": "call-c62881a2b7f0b5915799aa5c6173a09b",
+      "pluginId": "agent.codex",
+      "path": "call-c62881a2b7f0b5915799aa5c6173a09b",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:12.081Z",
+      "finishedAt": "2026-11-27T17:55:56.796Z"
+    },
+    {
+      "callId": "call-78c058bbed88572a0294b23c0f67c29c",
+      "parentCallId": "call-9e25c497bec7fc6f0cb8f1b40be76403",
+      "pluginId": "agent.codex",
+      "path": "call-9e25c497bec7fc6f0cb8f1b40be76403",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:12.081Z",
+      "finishedAt": "2026-11-27T17:55:46.607Z"
+    },
+    {
+      "callId": "call-f6f8357c2f8b95d540fc43b0ad945c18",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-94b08eee0348c7fc52f739bf48f441361e6a4ba83613a2e74f7f7c3cd57a285e/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:46.622Z",
+      "finishedAt": "2026-11-27T17:56:22.580Z"
+    },
+    {
+      "callId": "call-0f374ad5bb2073e803e99ccf82af79de",
+      "parentCallId": "call-f6f8357c2f8b95d540fc43b0ad945c18",
+      "pluginId": "agent.codex",
+      "path": "call-f6f8357c2f8b95d540fc43b0ad945c18",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:46.645Z",
+      "finishedAt": "2026-11-27T17:56:22.577Z"
+    },
+    {
+      "callId": "call-e2a5d2697a3fa10e4a6f3059e83c21a1",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-6e58844cb9537bbb52ea6d2c911f8a4eff15f66e83495df1884c2994b3a0f2a3/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:56.822Z",
+      "finishedAt": "2026-11-27T17:56:10.956Z"
+    },
+    {
+      "callId": "call-05a6fe376d06fea789519ee100ff3b5f",
+      "parentCallId": "call-e2a5d2697a3fa10e4a6f3059e83c21a1",
+      "pluginId": "agent.codex",
+      "path": "call-e2a5d2697a3fa10e4a6f3059e83c21a1",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:55:56.878Z",
+      "finishedAt": "2026-11-27T17:56:10.953Z"
+    },
+    {
+      "callId": "call-4a85525a5ee8b6da08e224750e891c7a",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-bf424caadfe0c4113ece846afbedcd94495294ba727df7d196db6f0aa688ef85/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:56:10.965Z",
+      "finishedAt": "2026-11-27T17:56:25.921Z"
+    },
+    {
+      "callId": "call-75d640d279950d69346231a7513d4ffd",
+      "parentCallId": "call-4a85525a5ee8b6da08e224750e891c7a",
+      "pluginId": "agent.codex",
+      "path": "call-4a85525a5ee8b6da08e224750e891c7a",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:56:10.987Z",
+      "finishedAt": "2026-11-27T17:56:25.918Z"
+    },
+    {
+      "callId": "call-d7df877bc5c560707dce6749de634632",
+      "parentCallId": "root",
+      "pluginId": "proposer.agent",
+      "path": "steps/consolidate_loop/iteration-0/organize",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:56:25.956Z",
+      "finishedAt": "2026-11-27T17:57:46.791Z"
+    },
+    {
+      "callId": "call-4ff272e010c67874755dd46a066bf055",
+      "parentCallId": "call-d7df877bc5c560707dce6749de634632",
+      "pluginId": "agent.codex",
+      "path": "call-d7df877bc5c560707dce6749de634632",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:56:25.982Z",
+      "finishedAt": "2026-11-27T17:57:46.755Z"
+    },
+    {
+      "callId": "call-9bd491f487453bef97d5d4022d927c0d",
+      "parentCallId": "call-d7df877bc5c560707dce6749de634632",
+      "pluginId": "application.skill",
+      "path": "call-d7df877bc5c560707dce6749de634632",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:57:46.773Z",
+      "finishedAt": "2026-11-27T17:57:46.784Z"
+    },
+    {
+      "callId": "call-1938ba7d2909b37d8b72f175b28538e9",
+      "parentCallId": "root",
+      "pluginId": "evaluator.pr-review",
+      "path": "steps/consolidate_loop/iteration-0/evaluate",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:57:46.820Z",
+      "finishedAt": "2026-11-27T18:04:43.453Z"
+    },
+    {
+      "callId": "call-45dfcb5334331ba65839fc47cc09ee0c",
+      "parentCallId": "call-1938ba7d2909b37d8b72f175b28538e9",
+      "pluginId": "application.skill",
+      "path": "acquire",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:57:46.827Z",
+      "finishedAt": "2026-11-27T17:57:46.839Z"
+    },
+    {
+      "callId": "call-7cdf3c33ec430f9e2d2f3965826417fa",
+      "parentCallId": "call-1938ba7d2909b37d8b72f175b28538e9",
+      "pluginId": "application.skill",
+      "path": "release",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T18:04:43.445Z",
+      "finishedAt": "2026-11-27T18:04:43.451Z"
+    },
+    {
+      "callId": "call-8d3851a21d33aed19062547916b4a276",
+      "parentCallId": "root",
+      "pluginId": "selector.non-regression",
+      "path": "steps/consolidate_loop/iteration-0/select",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T18:04:43.473Z",
+      "finishedAt": "2026-11-27T18:04:43.482Z"
+    }
+  ],
+  "selection": {
+    "accepted": true,
+    "after": {
+      "bytes": 625,
+      "noise": 0,
+      "recall": 0.5
+    },
+    "before": {
+      "bytes": 741,
+      "noise": 0,
+      "recall": 0.5
+    },
+    "candidateMeasurementRef": "measurement-2fbe926dfa0b3efe37761ec86e502cce18fbfacda9a2230cbe1ae6c53aa7030e",
+    "epsilon": 0,
+    "incumbentMeasurementRef": "measurement-4b815b9f3b3c9906dde068e92652ff2f67d106a473b330b379e8894a399c84c6",
+    "reason": "Both independent quality gates and the size tie-break passed.",
+    "schemaVersion": "cc-memory.selection/v1"
+  }
+}

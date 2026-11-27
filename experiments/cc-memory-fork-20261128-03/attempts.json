@@ -1,0 +1,48 @@
+{
+  "schema": "cc-memory.prior-attempts/v1",
+  "subsequentExperiment": "cc-memory-fork-20261128-03",
+  "attempts": [
+    {
+      "experiment": "cc-memory-fork-20261128-01",
+      "status": "failed",
+      "startedAt": "2026-11-27T17:38:05.350Z",
+      "finishedAt": "2026-11-27T17:43:41.230Z",
+      "outcome": "Native Codex rejected the configured modelCalls budget after the baseline replay. The run ended before selection.",
+      "baseline": {
+        "bytes": 741,
+        "noise": 0,
+        "recall": 0.5
+      },
+      "baselineMeasurementRef": "measurement-9a28df49739cc1247f0275ae1e5a7d789f0c3bd8e51c02ecf49cc02f5f660753",
+      "selection": null
+    },
+    {
+      "experiment": "cc-memory-fork-20261128-02",
+      "status": "succeeded",
+      "startedAt": "2026-11-27T17:44:14.055Z",
+      "finishedAt": "2026-11-27T17:53:39.698Z",
+      "outcome": "The selector rejected the candidate because noise increased. The next organizer call returned no change. The incumbent was retained.",
+      "rounds": 2,
+      "proposals": [
+        "created",
+        "no-change"
+      ],
+      "baseline": {
+        "bytes": 741,
+        "noise": 0,
+        "recall": 0.5
+      },
+      "candidate": {
+        "bytes": 2427,
+        "noise": 1,
+        "recall": 0.5
+      },
+      "selected": {
+        "bytes": 741,
+        "noise": 0,
+        "recall": 0.5
+      },
+      "decisionRef": "artifact:de81edbc7e4d2a63ace8e4a91fdf5796b7b5ca7d09ba8c64067e5abe629067e7"
+    }
+  ]
+}

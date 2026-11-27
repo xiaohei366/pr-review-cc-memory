@@ -1,0 +1,121 @@
+{
+  "schema": "cc-memory.downstream-evidence/v1",
+  "experiment": "cc-memory-fork-20261128-03",
+  "reviews": [
+    {
+      "kind": "ordinary historical fork change",
+      "url": "https://github.com/xiaohei366/ember-rsi/pull/21",
+      "baseSha": "551c67432b1f0dc04d2f325a22600bef1e3d6f58",
+      "headSha": "15744b8fcf7aeb935285fee8e89d233d4b3d0e0b",
+      "patchDigest": "aa1d48f81fe6655d182d84b569b6d11fd3d153de117cad55ee2b0fc565825128",
+      "model": "gpt-6.2-sol",
+      "effort": "xhigh",
+      "startedAt": "2026-11-27T18:08:35.419Z",
+      "finishedAt": "2026-11-27T18:12:11.875Z",
+      "publishedSkill": {
+        "url": "https://github.com/xiaohei366/ember-rsi/pull/28",
+        "headSha": "49cbb5c5fd3f1f58357672d4d18b78e631a28b7a",
+        "artifactRef": "artifact:5ac8707783484ed1aeff7dfea5a4a6d63d5fdcbd07e180e47404fb3854955b88",
+        "skillDigest": "31c6a50d8e23ba10b3530a59d8ebef66b7f5750ebfa178bc8815aff2ed73e7b4"
+      },
+      "control": {
+        "loaded": [
+          "SKILL.md"
+        ],
+        "inspectionCount": 4,
+        "promptDigest": "91fd04a9b69e0a75f9ef5fe75ae3186a656406cbf7ec7edc2312b1d7e79fa9ba"
+      },
+      "candidate": {
+        "loaded": [
+          "SKILL.md"
+        ],
+        "inspectionCount": 3,
+        "promptDigest": "4065bf1cc8c4bbe9cebbe31f43d6dc51e9e4e8d2b6c61241acd9506afc74f78e"
+      },
+      "changedRoutedRules": [],
+      "confirmed": false,
+      "grounded": []
+    },
+    {
+      "kind": "controlled unmerged fork fixture",
+      "url": "https://github.com/xiaohei366/ember-rsi/pull/29",
+      "baseSha": "9fae9af747870589d29726630b4aa96bb4a17c78",
+      "headSha": "183495e7db87ee90e2702bccff640ed8e8b79e24",
+      "patchDigest": "1df583cf3a2a428000857fd57fa6b3571aa25673212ee53f33a3071a716980c9",
+      "model": "gpt-6.2-sol",
+      "effort": "xhigh",
+      "startedAt": "2026-11-27T18:10:38.683Z",
+      "finishedAt": "2026-11-27T18:12:42.143Z",
+      "publishedSkill": {
+        "url": "https://github.com/xiaohei366/ember-rsi/pull/28",
+        "headSha": "49cbb5c5fd3f1f58357672d4d18b78e631a28b7a",
+        "artifactRef": "artifact:5ac8707783484ed1aeff7dfea5a4a6d63d5fdcbd07e180e47404fb3854955b88",
+        "skillDigest": "31c6a50d8e23ba10b3530a59d8ebef66b7f5750ebfa178bc8815aff2ed73e7b4"
+      },
+      "control": {
+        "loaded": [
+          "SKILL.md",
+          "references/evidence.md"
+        ],
+        "inspectionCount": 2,
+        "promptDigest": "0f509fa92c06d69b551e844bdb68f91e730180f5c0db5d6f32620fee599b7144"
+      },
+      "candidate": {
+        "loaded": [
+          "SKILL.md",
+          "references/trial-cleanup.md"
+        ],
+        "inspectionCount": 2,
+        "promptDigest": "a219c212cc5361175b80c7e6f8e689a847ae8dffd2c070c49a8657e83c5291d7"
+      },
+      "changedRoutedRules": [
+        "terminal-trial-resource-cleanup"
+      ],
+      "confirmed": true,
+      "grounded": [
+        {
+          "action": "report",
+          "ruleId": "terminal-trial-resource-cleanup",
+          "ruleQuote": "When trial finalization or cleanup changes, flag a terminal path that can leave trial-owned temporary files, images, or volumes past their retention.",
+          "file": "src/runtime/manager/trial-receipt-fixture.mjs",
+          "side": "RIGHT",
+          "line": 30,
+          "sourceQuote": "    return;",
+          "independentlyGrounded": true,
+          "recordedByControl": true
+        },
+        {
+          "action": "exclude",
+          "ruleId": "terminal-trial-resource-cleanup",
+          "ruleQuote": "Required evidence copies and shared BuildKit cache may follow separate retention policies.",
+          "file": "src/runtime/manager/trial-receipt-fixture.mjs",
+          "side": "RIGHT",
+          "line": 13,
+          "sourceQuote": "const receipt = join(directory, basename(scratch) + '.json');",
+          "independentlyGrounded": true,
+          "recordedByControl": false
+        }
+      ]
+    }
+  ],
+  "executedFixture": [
+    {
+      "outcome": "success",
+      "receipt": {
+        "status": "succeeded",
+        "measurement": {
+          "score": 1
+        }
+      },
+      "retainedTrialDirectories": 0
+    },
+    {
+      "outcome": "failure",
+      "receipt": {
+        "status": "failed",
+        "error": "Measurement unavailable"
+      },
+      "retainedTrialDirectories": 1
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "schema": "cc-memory.native-tool-audit/v1",
+  "experiment": "cc-memory-fork-20261128-03",
+  "groups": {
+    "analyzer": {
+      "calls": 5,
+      "sealedCalls": 5,
+      "unavailableRecordings": 0,
+      "recordingGaps": 0,
+      "unmatchedToolEvents": 0,
+      "successfulCommands": 23,
+      "failedCommands": 0,
+      "unknownCommandOutcomes": 0,
+      "verifiedReadCommands": 6,
+      "matchedFiles": {
+        "evidenceShard": 2,
+        "incumbentIndex": 2,
+        "incumbentReferences": 2
+      },
+      "callsWithVerifiedReads": {
+        "evidenceShard": 2,
+        "incumbentIndex": 2,
+        "incumbentReferences": 2
+      },
+      "measurementRowsInVerifiedProjections": {},
+      "directoryListings": 5,
+      "listingEntriesInSnapshot": {
+        "incumbentIndex": 5,
+        "incumbentReferences": 5
+      },
+      "metadataCommands": 2,
+      "unclassifiedSuccessfulCommands": 10,
+      "differentOrUnknownWorkingDirectory": 0,
+      "completedFileChangeTools": 0,
+      "otherCompletedTools": 0
+    },
+    "organizer": {
+      "calls": 1,
+      "sealedCalls": 1,
+      "unavailableRecordings": 0,
+      "recordingGaps": 0,
+      "unmatchedToolEvents": 0,
+      "successfulCommands": 10,
+      "failedCommands": 0,
+      "unknownCommandOutcomes": 0,
+      "verifiedReadCommands": 5,
+      "matchedFiles": {
+        "measurementProjection": 1,
+        "organizerInput": 1,
+        "candidateIndex": 1,
+        "candidateReferences": 1,
+        "metricsProjection": 1,
+        "projectInstructions": 1
+      },
+      "callsWithVerifiedReads": {
+        "measurementProjection": 1,
+        "organizerInput": 1,
+        "candidateIndex": 1,
+        "candidateReferences": 1,
+        "metricsProjection": 1,
+        "projectInstructions": 1
+      },
+      "measurementRowsInVerifiedProjections": {
+        "measurementProjection": 0,
+        "metricsProjection": 0
+      },
+      "directoryListings": 2,
+      "listingEntriesInSnapshot": {
+        "candidateIndex": 2,
+        "candidateReferences": 2,
+        "metricsProjection": 2,
+        "measurementProjection": 2,
+        "organizerInput": 2,
+        "projectInstructions": 2,
+        "otherProjectFiles": 1
+      },
+      "metadataCommands": 0,
+      "unclassifiedSuccessfulCommands": 3,
+      "differentOrUnknownWorkingDirectory": 0,
+      "completedFileChangeTools": 0,
+      "otherCompletedTools": 0
+    }
+  },
+  "interpretation": "Recorded native agent.codex tool completions only. Verified reads match the literal command, project working directory and initial snapshot text after newline normalization. Listings show names only. Opaque commands, tool internals, other processes, host file access and subsequent model use are outside this evidence."
+}

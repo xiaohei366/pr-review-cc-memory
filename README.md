@@ -2,6 +2,8 @@
 
 This project runs a daily ARSI experiment that learns a review skill from completed Codex sessions and merged GitHub review threads. An independent replay compares the incumbent and proposed skills on three historical PRs before an update reaches a human reviewer.
 
+The [fork experiment and dashboard trace](experiments/cc-memory-fork-20261128-03/README.md) record a rejected candidate, a subsequent promotion and the published review skill.
+
 ## Start a run
 
 Install Git, GitHub CLI, the Codex CLI and Node 24. Sign in with `gh auth login` and `codex login`. Use the pnpm version in `package.json`.
@@ -21,6 +23,8 @@ node scripts/run-daily-hub.mjs --repo /work/ember-rsi --target YOUR_ACCOUNT/embe
 ```
 
 `--history` chooses the repository supplying merged replay PRs. Learning-side GitHub records and the skill PR come from `--target`. Use `--pins` for comma-separated replay PR numbers, `--training-pins` for specific learning PRs, and `--training-before` for an exclusive chronological cutoff. Omit `--publish` for a measurement-only run. To reuse a prepared input set, pass `--prepared`. The hub stores its local results under `.rsi/cc-memory` and the runtime records under `.rsi/`. An interrupted ARSI run can be resumed with the same inputs and `--id ID --resume`. When using a custom GitHub CLI location, set `GH_PATH` to its executable.
+
+For each target, the hub remembers which GitHub PRs have supplied learning evidence and which have supplied held-out cases. It also checks merge commits across fork aliases. A later day can repeat a replay in the same role. A pin that would move an earlier learning PR into the replay set is rejected. Each new run freezes its GitHub collection metadata alongside its recipe.
 
 ## What gets measured
 
