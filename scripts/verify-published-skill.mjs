@@ -220,9 +220,27 @@ export async function verifyPublished(options) {
   const result = await json(join(runDir, 'result.json')),
     publication = await json(join(runDir, 'publication.json'));
   const cohort = await json(join(runDir, 'replay.json'));
-  const source = await json(
-    options.collection ?? join(stateDir, 'input', 'collection.json'),
+  let source;
+  try {
+    source = await json(options.collection ?? join(runDir, 'collection.json'));
+  } catch (error) {
+    if (options.collection || error.code !== 'ENOENT') throw error;
+    source = await json(join(stateDir, 'input', 'collection.json'));
+  }
+  const knownLearning = new Set(
+    source.learning.map((pr) => `${pr.repository}#${pr.number}`),
   );
+  if (
+    source.trainingRepository.toLowerCase() !== result.target.toLowerCase() ||
+    source.replay.length !== cohort.cases.length ||
+    !cohort.cases.every((c) =>
+      source.replay.some((pr) =>
+        String(pr.number) === c.id && pr.headSha === c.headSha && pr.baseSha === c.baseSha),
+    ) ||
+    !result.sources.every((id) => id.startsWith('inbox/') || knownLearning.has(id))
+  ) {
+    throw Error('Collection does not match the original experiment');
+  }
   const repo = result.target,
     number = Number(options['probe-pr']);
   const output =

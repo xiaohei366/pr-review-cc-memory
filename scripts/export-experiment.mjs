@@ -69,6 +69,7 @@ try {
     ...result,
     measurements,
     timeline,
+    selection: result.decisionRef ? await artifacts.readJson(result.decisionRef) : null,
   });
   const selected = await artifacts.readJson(result.artifactRef);
   if (selected.kind !== 'file-tree') throw Error('Invalid selected artifact');

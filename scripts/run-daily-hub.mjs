@@ -15,6 +15,7 @@ import {
 } from './hub-git.mjs';
 import { withExperimentEnv } from './experiment-env.mjs';
 import { readSelection } from './selection.mjs';
+import { collectionRoles, loadRoles, reserve, saveRoles } from './pr-roles.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = join(project, 'node_modules/arsi/dist/src/entries/cli/main.js');
@@ -95,6 +96,9 @@ async function normalizedNotes() {
 
 async function main() {
   const watermark = await optional(checkpoint);
+  const roles = await loadRoles(stateDir, o.target, o.history ?? o.target);
+  // Preserve migrated identities before a fresh collection replaces its metadata.
+  await saveRoles(stateDir, o.target, roles);
   if (!o.prepared) {
     const args = [
       '--repo',
@@ -105,6 +109,8 @@ async function main() {
       o.target,
       '--out',
       input,
+      '--state-dir',
+      stateDir,
     ];
     for (const [flag, value] of [
       ['pins', o.pins],
@@ -167,10 +173,13 @@ async function main() {
     planPath = join(dir, 'source.json');
   const plan = await optional(planPath);
   const inputDigest = digest([o.target, shards, held]);
-  if (previousPlan && (previousPlan.inputDigest !== inputDigest || previousPlan.parent !== source.parent))
+  if (previousPlan && (previousPlan.inputDigest !== inputDigest || previousPlan.parent !== (plan?.parent ?? source.parent)))
     throw Error('Controlled repeat requires the original learning inputs, cohort and incumbent.');
   if (plan && plan.inputDigest !== inputDigest)
     throw Error('Run ID belongs to different inputs');
+  const frozenCollection = await optional(join(dir, 'collection.json'));
+  const prRoles = collectionRoles(frozenCollection ?? metadata, held, shards.map(s => s.id), o.target);
+  const reserved = reserve(roles, prRoles);
   const skillDir = join(dir, 'incumbent');
   if (!plan) {
     await materializeIncumbent(source, skillDir, seed);
@@ -205,6 +214,7 @@ async function main() {
       cacheDirectory: join(stateDir, 'replay-cache'),
     });
     await atomicJson(join(dir, 'replay.json'), held);
+    await atomicJson(join(dir, 'collection.json'), metadata);
     await writeFile(recipePath, stringify(recipe));
     await atomicJson(planPath, {
       parent: source.parent,
@@ -212,8 +222,13 @@ async function main() {
       base: source.base,
       prNumber: source.pr?.number ?? null,
       inputDigest,
+      target: o.target,
+      prRoles,
     });
   }
+  // Even an interrupted or unpublished run can expose its inputs to a model.
+  // Claim roles independently of the success-only learning watermark.
+  await saveRoles(stateDir, o.target, reserved);
   const runtime = await createRuntime({
     rootDirectory: project,
     homeDirectory: false,
@@ -286,7 +301,7 @@ async function main() {
           ),
           '',
           'Changed skill bundle compared against `' +
-            source.parent.slice(0, 12) +
+            result.parent.slice(0, 12) +
             '`. Selected artifact `' +
             fact.artifactRef +
             '`.',

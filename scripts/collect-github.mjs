@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { codexJson, defaultModel, defaultEffort } from '../src/codex.mjs';
 import {
@@ -13,6 +13,7 @@ import {
   redact,
 } from '../src/ingest/common.mjs';
 import { repairEvidence } from '../src/ingest/repair-evidence.mjs';
+import { allows, loadRoles } from './pr-roles.mjs';
 
 const rubric = 'review-outcome/v2';
 const kinds = ['confirmed_fix', 'unacted_critique', 'non_actionable'];
@@ -274,6 +275,7 @@ export async function collect(v) {
   const chosen = pins(v.pins),
     trainPins = pins(v['training-pins']),
     out = v.out ?? '.rsi/cc-memory/input';
+  const roles = await loadRoles(v['state-dir'] ?? dirname(out), train, github);
   if (chosen.length > 3)
     throw new Error('At most three replay PRs may be pinned.');
   const preferred = await candidates(github, chosen, lower, before);
@@ -286,6 +288,26 @@ export async function collect(v) {
       if (pinned)
         throw new Error(
           'Pinned PR must be merged before the replay cutoff: #' + pr.number,
+        );
+      return;
+    }
+    if (
+      !allows(roles, 'replay', {
+        repository: github,
+        number: pr.number,
+        mergeSha: pr.merge_commit_sha,
+      })
+    ) {
+      if (pinned)
+        throw Error(
+          'Pinned replay PR was previously used for learning: #' + pr.number,
+        );
+      return;
+    }
+    if (merges.has(pr.merge_commit_sha)) {
+      if (pinned)
+        throw Error(
+          'Pinned replay PR duplicates a merge in the cohort: #' + pr.number,
         );
       return;
     }
@@ -347,14 +369,21 @@ export async function collect(v) {
     v.since ?? lower,
     cutoff,
   )) {
-    if (
-      !pr.merged_at ||
-      !isDateInRange(pr.merged_at, v.since ?? lower, cutoff) ||
-      merges.has(pr.merge_commit_sha) ||
-      (train.toLowerCase() === github.toLowerCase() &&
-        cases.some((c) => c.id === String(pr.number)))
-    )
+    if (!pr.merged_at || !isDateInRange(pr.merged_at, v.since ?? lower, cutoff))
       continue;
+    const training = {
+      repository: train,
+      number: pr.number,
+      mergeSha: pr.merge_commit_sha,
+    };
+    if (
+      !allows(roles, 'learning', training) ||
+      !allows({ replay: held }, 'learning', training)
+    ) {
+      if (trainPins.includes(pr.number))
+        throw Error('Pinned learning PR is held out for replay: #' + pr.number);
+      continue;
+    }
     const labels = (await classify(v.repo, out, train, pr)).filter(
       (l) => l.kind !== 'non_actionable',
     );
@@ -411,6 +440,7 @@ if (isMain(import.meta.url)) {
       'training-github',
       'training-pins',
       'window-days',
+      'state-dir',
     ].map((k) => [k, { type: 'string' }]),
   );
   const { values } = parseArgs({ options });

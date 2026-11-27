@@ -92,14 +92,15 @@ test('skill publications preserve unrelated blobs and reuse the current PR head'
     'Seed',
   ]);
   command('git', ['-C', work, 'push', repo, 'main']);
-  let open;
+  let open, lastBody;
   const get = (branch) =>
     git(['ls-remote', '--heads', repo, 'refs/heads/' + branch])
       .trim()
       .split(/\s/)[0];
   const api = {
     open: () => open,
-    writePr: () => {
+    writePr: (_prior, _base, body) => {
+      lastBody = body;
       open = { number: 1, url: 'fixture', headRefOid: get(updateBranch) };
     },
   };
@@ -149,6 +150,7 @@ test('skill publications preserve unrelated blobs and reuse the current PR head'
   const first = await publishSkill(afterPush, input, 'one', 'body', root, plan);
   assert.equal(first.head, pushed);
   assert.equal(first.url, 'fixture');
+  assert.match(lastBody, /Added `skills\/team-pr-review\/references\/topic\.md`/);
   const afterPr = { ...afterPush, pr: open, parent: pushed };
   assert.deepEqual(
     await publishSkill(afterPr, input, 'one', 'body', root, plan),
@@ -194,6 +196,8 @@ test('skill publications preserve unrelated blobs and reuse the current PR head'
     'skills/team-pr-review/SKILL.md',
   );
   assert.equal(open.number, 1);
+  assert.match(lastBody, /Updated `skills\/team-pr-review\/SKILL\.md`/);
+  assert.match(lastBody, /Removed `skills\/team-pr-review\/references\/topic\.md`/);
   await assert.rejects(
     () =>
       publishSkill(

@@ -86,17 +86,16 @@ export function github(repo) {
           p.head.repo?.full_name.toLowerCase() === repo.toLowerCase(),
       );
     },
-    writePr: (prior, base, file) => {
-      const opts = [
-        '--repo',
-        repo,
-        '--title',
-        '[docs] Update the team PR review skill',
-        '--body-file',
-        file,
-      ];
-      if (prior) gh('pr', 'edit', String(prior.number), ...opts);
-      else gh('pr', 'create', '--base', base, '--head', updateBranch, ...opts);
+    writePr: (prior, base, body) => {
+      const endpoint =
+        'repos/' + repo + '/pulls' + (prior ? '/' + prior.number : '');
+      const payload = { title: '[docs] Update the team PR review skill', body };
+      if (!prior) Object.assign(payload, { head: updateBranch, base });
+      command(
+        process.env.GH_PATH || 'gh',
+        ['api', '--method', prior ? 'PATCH' : 'POST', endpoint, '--input', '-', '--silent'],
+        { input: JSON.stringify(payload) },
+      );
     },
   };
 }
@@ -281,9 +280,15 @@ export async function publishSkill(source, files, id, body, stateDir, plan) {
         remote,
         head + ':' + ref,
       ]);
-    const file = join(dir, 'body.md');
-    await writeFile(file, body);
-    api.writePr(open, base, file);
+    const fileActions = { A: 'Added', M: 'Updated', D: 'Removed' };
+    const changes = git(['diff', '--name-status', '--no-renames', parent, tree, '--', folder])
+      .trimEnd()
+      .split('\n')
+      .map((entry) => {
+        const [status, path] = entry.split('\t');
+        return `- ${fileActions[status]} \`${path}\``;
+      });
+    api.writePr(open, base, [body, '## Skill files', changes.join('\n')].join('\n\n'));
     const updated = api.open();
     if (updated?.headRefOid !== head)
       throw Error('Could not verify published skill head for ' + repo);
