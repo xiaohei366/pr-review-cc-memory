@@ -34,6 +34,7 @@ const { values: o } = parseArgs({
       'system-prompt',
       'state-dir',
       'team-ref',
+      'repeat-of',
     ].map((k) => [k, { type: 'string' }]),
     ...['prepared', 'publish', 'resume', 'pull-team'].map((k) => [
       k,
@@ -130,7 +131,22 @@ async function main() {
   )
     throw Error('Invalid or duplicate learning shard');
   const consumed = new Set(watermark?.consumed ?? []);
-  const shards = inputs.filter((s) => !consumed.has(digest(s)));
+  let shards = inputs.filter((s) => !consumed.has(digest(s)));
+  let previousPlan;
+  if (o['repeat-of']) {
+    const previous = o['repeat-of'];
+    if (!o.prepared || !o.id || previous === o.id || !/^[\w-]+$/.test(previous))
+      throw Error('A controlled repeat requires --prepared, an earlier run and a new --id.');
+    const prior = join(stateDir, 'runs', previous);
+    const result = await json(join(prior, 'result.json'));
+    if (result.accepted || result.target !== o.target) throw Error('Expected an unpromoted run on the same target.');
+    previousPlan = await json(join(prior, 'source.json'));
+    shards = result.sources.map(id => {
+      const shard = inputs.find(s => s.id === id);
+      if (!shard) throw Error('Missing original learning source: ' + id);
+      return shard;
+    });
+  }
   if (!shards.length) {
     console.log('No new learning evidence.');
     return;
@@ -151,6 +167,8 @@ async function main() {
     planPath = join(dir, 'source.json');
   const plan = await optional(planPath);
   const inputDigest = digest([o.target, shards, held]);
+  if (previousPlan && (previousPlan.inputDigest !== inputDigest || previousPlan.parent !== source.parent))
+    throw Error('Controlled repeat requires the original learning inputs, cohort and incumbent.');
   if (plan && plan.inputDigest !== inputDigest)
     throw Error('Run ID belongs to different inputs');
   const skillDir = join(dir, 'incumbent');

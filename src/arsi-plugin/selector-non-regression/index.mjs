@@ -40,6 +40,7 @@ async function regressionFeedback(outcome, before, after, context) {
       messages.push('Noise regressed. Narrow noisy checks' + (ids.length ? ' for ' + ids.join(', ') : ' (no attributable rule ID)') + '.');
     }
   }
+  messages.push('Incumbent skill size: ' + scalar(before, 'bytes') + ' bytes. Proposed size: ' + scalar(after, 'bytes') + ' bytes.');
   return messages.join(' ');
 }
 

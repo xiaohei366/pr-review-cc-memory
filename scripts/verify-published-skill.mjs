@@ -257,6 +257,25 @@ export async function verifyPublished(options) {
     const published = await fetchPull(db, repo, skillPr, publication.head);
     await materializeTree(db, published.headSha, destination, expected.files);
     const probe = await fetchPull(db, repo, number, options['probe-head']);
+    let previousEvidence;
+    try {
+      previousEvidence = await json(output);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    if (previousEvidence) {
+      if (
+        previousEvidence.experimentId !== result.experimentId ||
+        previousEvidence.candidateArtifact !== expected.artifactRef ||
+        previousEvidence.probe.headSha !== probe.headSha ||
+        previousEvidence.published.headSha !== published.headSha
+      )
+        throw Error('The output file belongs to another probe');
+      if (previousEvidence.confirmed) return previousEvidence;
+      throw Error(
+        'This probe already completed without a grounded rule application; the original result is preserved',
+      );
+    }
     const used = new Set(
       [...source.replay, ...source.learning, ...cohort.cases]
         .flatMap((c) => [c.headSha, c.mergeSha])
