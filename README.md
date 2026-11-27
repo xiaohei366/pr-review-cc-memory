@@ -12,7 +12,7 @@ pnpm test
 node scripts/collect-codex-notes.mjs --repo /work/ember-rsi --handle maintainer --inbox inbox
 ```
 
-The collector filters completed sessions by repository, redacts local evidence, and pre-distills it with Codex. Only normalized Markdown notes belong in the team's Git inbox. Keep raw sessions, GitHub classification inputs, held-out cases and ARSI state local. See `scripts/sync-notes.mjs` for the optional multi-author sync command.
+The collector filters completed sessions by repository, redacts local evidence, and pre-distills it with Codex. Only normalized Markdown notes belong in the team's Git inbox. Keep raw sessions, GitHub classification inputs, held-out cases and ARSI state local. Run `node scripts/sync-notes.mjs --inbox inbox --remote <team-git-url> --branch main` to append the notes to the team repository. The hub reads the committed notes.
 
 Use a local clone containing the historical PR commits. The hub uses the live review system prompt from the target branch and reads the incumbent under `skills/team-pr-review/`. On first use it falls back to the seed in this project. The following command runs the hub on a fork and opens or updates its skill PR after a successful selection.
 
@@ -31,6 +31,8 @@ node scripts/run-daily-hub.mjs --repo /work/ember-rsi --target YOUR_ACCOUNT/embe
 5. To inspect transfer to a different fork PR after publication, run `node scripts/verify-published-skill.mjs --run .rsi/cc-memory/runs/ID --probe-pr NUMBER`. It checks the actual published bytes and records application evidence separately from the selection metrics.
 
 Sol uses `gpt-6.2-sol` with `xhigh` reasoning. Codex controls sampling on its native CLI. Model output can vary between runs. Noise is counted per PR and includes unsupported new findings as well as unacted or duplicate critiques. Three PRs provide a regression check on this cohort. More claims about daily review quality require additional held-out days.
+
+The recipe bounds elapsed time, ARSI operations, evaluations and consolidation rounds. Native Codex turns may contain multiple provider requests. ARSI rejects a hard `modelCalls` limit on this backend. SDK replay calls and native agent turn receipts remain separately inspectable.
 
 ## Operations
 

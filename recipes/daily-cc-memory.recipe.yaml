@@ -25,5 +25,4 @@ bindings:
 budget:
   elapsedWallMs: 21600000
   operations: 120
-  modelCalls: 100
   evaluationRuns: 12
