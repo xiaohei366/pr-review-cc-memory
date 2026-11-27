@@ -225,6 +225,8 @@ export async function verifyPublished(options) {
   );
   const repo = result.target,
     number = Number(options['probe-pr']);
+  const output =
+    options.output ?? join(runDir, 'published-use-pr' + number + '.json');
   const uri = new URL(publication.url);
   const parsed = /^\/([^/]+\/[^/]+)\/pull\/(\d+)\/?$/.exec(uri.pathname);
   if (
@@ -281,26 +283,6 @@ export async function verifyPublished(options) {
     const evolved = [...current]
       .filter(([id, r]) => previous.get(id)?.text !== r.text)
       .map(([id]) => id);
-    if (!evolved.length) {
-      await atomicJson(options.output ?? join(runDir, 'published-use.json'), {
-        version: 1,
-        startedAt,
-        finishedAt: new Date().toISOString(),
-        experimentId: result.experimentId,
-        candidateArtifact: expected.artifactRef,
-        published,
-        probe,
-        skillDigest: candidate.digest,
-        patchDigest: sha256(diff.patch),
-        changedPaths: diff.paths,
-        selectedDocuments: [...candidateDocs.keys()],
-        changedRoutedRules: [],
-        reviewExecuted: false,
-        confirmed: false,
-        reason: 'The probe routes to no new or revised rule.',
-      });
-      throw Error('This change routes to no new or revised skill rule');
-    }
     const system = await readFile(join(runDir, 'system-prompt.md'), 'utf8');
     const [control, trial] = await Promise.all([
       runReview(db, probe, diff, baselineDocs, system),
@@ -358,15 +340,13 @@ export async function verifyPublished(options) {
       changedPaths: diff.paths,
       changedRoutedRules: evolved,
       reviewExecuted: true,
+      routeCoversEvolvedRule: evolved.length > 0,
       control,
       trial,
       grounded: decisions.map((d) => ({ inspection: grounded[d.index], ...d })),
       confirmed: decisions.some((d) => d.grounded),
     };
-    await atomicJson(
-      options.output ?? join(runDir, 'published-use.json'),
-      evidence,
-    );
+    await atomicJson(output, evidence);
     if (!evidence.confirmed)
       throw Error(
         'No independently grounded application of a new or revised rule in this review',
