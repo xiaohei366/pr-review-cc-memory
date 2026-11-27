@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { agentbenchContract, agentContract, createRuntime, metricSelectorContract } from 'arsi';
+import { stringify } from 'yaml';
+import { applicationDefinition, validateSkill } from '../src/arsi-plugin/application-skill/index.mjs';
+import { analyzerDefinition } from '../src/arsi-plugin/analyzer-cc-memory/index.mjs';
+import { gate } from '../src/arsi-plugin/selector-non-regression/index.mjs';
+
+const index = '---\nname: team-pr-review\ndescription: Review diffs.\n---\n\n# Team review\n';
+const tree = (files) => ({ kind: 'file-tree', files: Object.entries(files).map(([path, content]) => ({ path, mode: 0o644, base64: Buffer.from(content).toString('base64') })) });
+test('target enforces skill paths, routing, valid text and size limits', () => {
+  const files = { 'SKILL.md': index + '- `src/` [Runtime](references/runtime.md)\n', 'references/runtime.md': '### keep-state\nInspect the state owner.' };
+  assert.equal(validateSkill(tree(files)).size, 2);
+  assert.throws(() => validateSkill(tree({ ...files, '../other.md': 'x' })), /outside/);
+  assert.throws(() => validateSkill(tree({ 'SKILL.md': files['SKILL.md'] })), /link/);
+  assert.throws(() => validateSkill(tree({ ...files, 'references/hidden.md': 'x' })), /routes/);
+  assert.throws(() => validateSkill(tree({ 'SKILL.md': index + 'x\n'.repeat(201) })), /200/);
+  assert.throws(() => validateSkill(tree({ 'SKILL.md': index + '\n'.repeat(201) })), /200/);
+  assert.throws(() => validateSkill(tree({ 'SKILL.md': index + '文'.repeat(8400) })), /size/);
+  assert.throws(() => validateSkill(tree({ ...files, 'references/runtime.md': '### same\n### same\n' })), /Duplicate/);
+});
+
+test('recall and noise have independent gates and size breaks exact ties', () => {
+  const baseline = { recall: 0.5, noise: 1, bytes: 100 };
+  const accepts = (changes) => gate(baseline, { ...baseline, ...changes }, 0).accepted;
+  assert.equal(accepts({ noise: 0, recall: 0.49 }), false);
+  assert.equal(accepts({ noise: 2, recall: 1 }), false);
+  assert.equal(accepts({ bytes: 101 }), false);
+  assert.equal(accepts({ bytes: 99 }), true);
+  assert.equal(accepts({ recall: 0.6, bytes: 200 }), true);
+});
+
+test('native Policy repairs a rejected candidate with rule-only feedback and stops on promotion', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'review-policy-'));
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 4 }));
+  const runtime = await createRuntime({ rootDirectory: root, homeDirectory: false });
+  t.after(() => runtime.dispose());
+  const { registry } = runtime;
+  const policyPath = fileURLToPath(new URL('../src/arsi-plugin/policies/cc-memory/policy.yaml', import.meta.url));
+  registry.registerPolicy('policy.cc-memory', policyPath);
+  for (const plugin of [applicationDefinition, analyzerDefinition]) registry.registerOperation(plugin);
+  const stub = (id, contract, execute) => registry.registerOperation({ id, contract, configSchema: { type: 'object' }, create: async () => ({ execute, async dispose() {} }) });
+  const analyzed = [], feedback = [], measured = [];
+  stub('fixture.agent', agentContract, async ({ cwd, goal }) => {
+    if (goal.startsWith('Analyze')) {
+      const shard = JSON.parse(await readFile(join(cwd, 'evidence/shard.json'), 'utf8'));
+      assert.equal(shard.trust, 'untrusted');
+      analyzed.push(shard.id);
+      return { proposals: [] };
+    }
+    const input = JSON.parse(await readFile(join(cwd, 'context/input.json'), 'utf8'));
+    assert.equal(input.observations.suggestions.length, 2);
+    assert.doesNotMatch(await readFile(join(cwd, 'context/measurements.json'), 'utf8'), /private-label/);
+    feedback.push(input.observations.regressionFeedback);
+    const prior = await readFile(join(cwd, 'candidate/SKILL.md'), 'utf8');
+    return { edits: [{ op: 'patch', path: 'SKILL.md', changes: [{ oldText: '# Team review', newText: '# Team review v' + feedback.length }] }], reason: 'Consolidate the fixture skill.' };
+  });
+  stub('fixture.evaluator', agentbenchContract, async ({ candidateRef }, context) => {
+    await context.withInstance(candidateRef, 'pr-review-skill', async ({ directory }) => {
+      assert.match(await readFile(join(directory, 'SKILL.md'), 'utf8'), /Team review/);
+    });
+    measured.push(candidateRef);
+    return { measurementRef: 'private-label-' + measured.length };
+  });
+  stub('fixture.selector', metricSelectorContract, async ({ candidateMeasurementRef, incumbentMeasurementRef }) => {
+    const accepted = measured.length === 3;
+    assert.equal(incumbentMeasurementRef, 'private-label-1');
+    return { accepted, candidateFeasible: accepted, selectedCandidateRef: accepted ? measured.at(-1) : measured[0], reason: accepted ? 'Passed.' : 'Narrow rule test-one.', decisionRef: 'decision-' + measured.length, measurementRef: accepted ? candidateMeasurementRef : incumbentMeasurementRef, metric: 'recall', incumbentValue: 0, candidateValue: 1, selectedValue: accepted ? 1 : 0 };
+  });
+  const directory = join(root, 'seed');
+  await mkdir(directory);
+  await writeFile(join(directory, 'SKILL.md'), index);
+  const recipePath = join(root, 'recipe.yaml');
+  await writeFile(recipePath, stringify({ schemaVersion: 'rsi.recipe/v1', id: 'fixture', application: { plugin: applicationDefinition.id, config: { directory } }, policy: { id: 'policy.cc-memory', config: { taskIds: ['a','b','c'], repositoryPaths: ['code/'], maxRounds: 3, analyzerConcurrency: 2, shards: [{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }] } }, bindings: { agent: { plugin: 'fixture.agent', config: {} }, evaluator: { plugin: 'fixture.evaluator', config: {} }, selector: { plugin: 'fixture.selector', config: {} } }, budget: { operations: 120, elapsedWallMs: 120000 } }));
+  const run = await runtime.manager.run(recipePath, { id: 'repair' });
+  assert.equal(run.output.rounds, 2);
+  assert.equal(run.output.accepted, true);
+  assert.equal(run.output.candidateRef, measured[2]);
+  assert.equal(run.output.incumbentRef, measured[0]);
+  assert.deepEqual(feedback, ['', 'Narrow rule test-one.']);
+  assert.deepEqual(analyzed.sort(), ['a','b']);
+  assert.equal((await runtime.manager.facts.read('candidates', measured[2])).parentRef, measured[1]);
+  assert.ok((await runtime.manager.facts.list('instances')).every(i => i.status === 'released'));
+});

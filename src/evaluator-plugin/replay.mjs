@@ -1,0 +1,208 @@
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
+
+const exec = promisify(execFile);
+export const sha256 = (value) =>
+  createHash('sha256').update(value).digest('hex');
+
+export async function git(directory, args, signal) {
+  const { stdout } = await exec(
+    'git',
+    [
+      '--no-replace-objects',
+      '-c',
+      'core.hooksPath=/dev/null',
+      '-c',
+      'core.autocrlf=false',
+      '-c',
+      'protocol.file.allow=always',
+      '-C',
+      directory,
+      ...args,
+    ],
+    {
+      signal,
+      windowsHide: true,
+      maxBuffer: 32 * 1024 * 1024,
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_TERMINAL_PROMPT: '0',
+      },
+    },
+  );
+  return stdout;
+}
+
+export async function loadCases(path) {
+  const raw = await readFile(path);
+  const { cases } = JSON.parse(raw);
+  if (!Array.isArray(cases) || cases.length !== 3)
+    throw Error('Expected exactly three held-out PR cases');
+  const ids = new Set();
+  for (const item of cases) {
+    if (
+      !/^[\w-]+$/.test(item.id) ||
+      typeof item.id !== 'string' ||
+      ids.has(item.id)
+    )
+      throw Error('Replay cases must have unique string ids');
+    ids.add(item.id);
+    if (
+      ![item.baseSha, item.headSha].every((s) => /^[0-9a-f]{40}$/.test(s)) ||
+      item.baseSha === item.headSha
+    )
+      throw Error('Expected distinct full pre-review SHAs for ' + item.id);
+    if (!Array.isArray(item.labels)) throw Error('Invalid replay labels');
+    const seen = new Set();
+    for (const label of item.labels) {
+      if (
+        typeof label.id !== 'string' ||
+        !label.id ||
+        seen.has(label.id) ||
+        !['confirmed_fix', 'unacted_critique', 'non_actionable'].includes(
+          label.kind,
+        ) ||
+        !label.description?.trim() ||
+        !label.path?.trim()
+      )
+        throw Error('Invalid replay label for ' + item.id);
+      seen.add(label.id);
+    }
+  }
+  if (!cases.some((c) => c.labels.some((l) => l.kind === 'confirmed_fix')))
+    throw Error('A replay set with no confirmed fixes cannot measure recall');
+  return { cases, digest: sha256(raw), raw };
+}
+
+export async function publicDiff(directory, item, signal) {
+  const range = item.baseSha + '...' + item.headSha;
+  const args = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames'];
+  if (
+    (
+      await git(directory, ['merge-base', item.baseSha, item.headSha], signal)
+    ).trim() !== item.baseSha
+  )
+    throw Error('Replay base must be the merge base of the pre-review head');
+  const patch = await git(
+    directory,
+    [...args, '--unified=3', range, '--'],
+    signal,
+  );
+  const paths = (
+    await git(directory, [...args, '--name-only', '-z', range, '--'], signal)
+  )
+    .split('\0')
+    .filter(Boolean);
+  if (!patch.trim() || !paths.length) throw Error('Empty replay diff');
+  return { patch, paths };
+}
+
+export async function readSkill(directory) {
+  if (!(await lstat(join(directory, 'SKILL.md'))).isFile())
+    throw Error('Invalid skill entry');
+  const docs = new Map([
+    ['SKILL.md', await readFile(join(directory, 'SKILL.md'), 'utf8')],
+  ]);
+  let entries;
+  try {
+    entries = await readdir(join(directory, 'references'), {
+      withFileTypes: true,
+    });
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    entries = [];
+  }
+  for (const e of entries.sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
+    if (!e.isFile() || !/^[a-z0-9-]+\.md$/.test(e.name))
+      throw Error('Invalid reference filename in skill: ' + e.name);
+    const path = 'references/' + e.name;
+    docs.set(path, await readFile(join(directory, path), 'utf8'));
+  }
+  return {
+    docs,
+    digest: sha256(JSON.stringify([...docs])),
+    bytes: [...docs.values()].reduce((n, s) => n + Buffer.byteLength(s), 0),
+  };
+}
+
+export function routeSkill(docs, paths) {
+  const index = docs.get('SKILL.md');
+  const selected = new Map([['SKILL.md', index]]);
+  for (const line of index.split('\n')) {
+    const links = [...line.matchAll(/\]\((references\/[a-z0-9-]+\.md)\)/g)].map(
+      (m) => m[1],
+    );
+    if (!links.length) continue;
+    const prefixes = [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    if (
+      prefixes.some(
+        (prefix) =>
+          prefix === '*' ||
+          paths.some((p) =>
+            prefix.endsWith('/') ? p.startsWith(prefix) : p === prefix,
+          ),
+      )
+    ) {
+      for (const path of links) {
+        if (!docs.has(path)) throw Error('Invalid skill reference ' + path);
+        selected.set(path, docs.get(path));
+      }
+    }
+  }
+  return selected;
+}
+
+async function stripInstructions(dir) {
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, e.name);
+    if (
+      e.isSymbolicLink() ||
+      ['.git', '.codex', '.agents'].includes(e.name.toLowerCase())
+    )
+      await rm(path, { force: true, recursive: true });
+    else if (e.isDirectory()) await stripInstructions(path);
+  }
+}
+
+export async function withBaseTree(repo, sha, docs, use, signal) {
+  const root = await mkdtemp(join(tmpdir(), 'cc-review-base-'));
+  try {
+    await git(root, ['init', '--quiet', '--template='], signal);
+    await git(
+      root,
+      ['fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', repo, sha],
+      signal,
+    );
+    await git(root, ['checkout', '--quiet', '--detach', sha], signal);
+    await stripInstructions(root);
+    const skillRoot = join(root, '.cc-review-mounted-skill');
+    await mkdir(skillRoot);
+    for (const [path, text] of docs) {
+      const dest = join(skillRoot, path);
+      await mkdir(dirname(dest), { recursive: true });
+      await writeFile(dest, text, { flag: 'wx', mode: 0o444 });
+    }
+    return await use(root);
+  } finally {
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 4,
+      retryDelay: 200,
+    });
+  }
+}

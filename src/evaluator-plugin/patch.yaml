@@ -1,0 +1,3 @@
+- insert:
+    - id: cc-memory-replay
+      name: ./index.mjs

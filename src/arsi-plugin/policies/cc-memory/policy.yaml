@@ -1,0 +1,136 @@
+schemaVersion: rsi.policy/v1
+id: policy.cc-memory
+description: Consolidate daily engineering evidence into a replay-gated PR review skill.
+input_schema:
+  type: object
+  properties:
+    candidateRef: {type: string}
+  required: [candidateRef]
+  additionalProperties: false
+input:
+  candidateRef: ${{ application.initialCandidate }}
+config_schema:
+  $ref: ./schemas/config.yaml
+state_schema:
+  $ref: ./schemas/state.yaml
+output_schema:
+  $ref: ./schemas/output.yaml
+state:
+  parent: ${{ input.candidateRef }}
+  selected: ${{ input.candidateRef }}
+  selectedMeasurement: null
+  lastMeasurement: null
+  decision: null
+  feedback: ''
+  round: 0
+  accepted: false
+require:
+  agent: {contract: contract.agent}
+  analyzer: {contract: contract.cc-memory-analyzer}
+  proposer: {contract: contract.proposer}
+  evaluator: {contract: contract.agentbench}
+  selector: {contract: contract.selector-metrics}
+defaults:
+  memory: false
+  reflection: false
+  bindings:
+    agent:
+      plugin: agent.codex
+      config:
+        options: ['-c', 'model="gpt-6.2-sol"', '-c', 'model_reasoning_effort="xhigh"', '-c', 'windows.sandbox="unelevated"', '-c', 'web_search="disabled"', '--disable', 'apps', '--disable', 'plugins', '--disable', 'hooks', '--disable', 'memories', '--disable', 'multi_agent_v2']
+        timeoutMs: 900000
+    analyzer:
+      plugin: analyzer.cc-memory
+      config: {agentRef: agent, prompt: ./prompts/analyzer.md}
+    proposer:
+      plugin: proposer.agent
+      config: {agentRef: agent, prompt: ./prompts/organizer.md, evidenceView: training-summary}
+    selector:
+      plugin: selector.non-regression
+      config: {epsilon: 0}
+steps:
+  - id: baseline
+    type: invoke
+    use: evaluator
+    with:
+      candidateRef: ${{ input.candidateRef }}
+      taskIds: ${{ config.taskIds }}
+  - id: retain_baseline
+    type: state
+    state:
+      selectedMeasurement: ${{ steps.baseline.output.measurementRef }}
+  - id: analyze
+    type: foreach
+    foreach: ${{ config.shards }}
+    as: shard
+    key: ${{ shard.id }}
+    concurrency: ${{ config.analyzerConcurrency }}
+    steps:
+      - id: analyze_shard
+        type: invoke
+        use: analyzer
+        with:
+          candidateRef: ${{ input.candidateRef }}
+          shard: ${{ shard }}
+    output: ${{ steps.analyze_shard.output }}
+  - id: consolidate_loop
+    type: loop
+    maxIterations: ${{ config.maxRounds }}
+    steps:
+      - id: count_round
+        type: state
+        state: {round: "${{ state.round + 1 }}"}
+      - id: organize
+        type: invoke
+        use: proposer
+        with:
+          parent: ${{ state.parent }}
+          goal: Consolidate and prune the team PR review skill using the analyzer suggestions, current repository paths and any rule-level replay feedback.
+          observations:
+            suggestions: ${{ steps.analyze.output }}
+            repositoryPaths: ${{ config.repositoryPaths }}
+            regressionFeedback: ${{ state.feedback }}
+          evidenceRefs: []
+      - id: check_change
+        type: if
+        if: ${{ steps.organize.output.status == 'no-change' }}
+        then:
+          steps:
+            - {id: unchanged, type: control, control: break}
+      - id: evaluate
+        type: invoke
+        use: evaluator
+        with:
+          candidateRef: ${{ steps.organize.output.candidateRef }}
+          taskIds: ${{ config.taskIds }}
+      - id: select
+        type: invoke
+        use: selector
+        with:
+          incumbentMeasurementRef: ${{ steps.baseline.output.measurementRef }}
+          candidateMeasurementRef: ${{ steps.evaluate.output.measurementRef }}
+      - id: record_decision
+        type: state
+        state:
+          parent: ${{ steps.organize.output.candidateRef }}
+          feedback: ${{ steps.select.output.reason }}
+          lastMeasurement: ${{ steps.evaluate.output.measurementRef }}
+          decision: ${{ steps.select.output.decisionRef }}
+          accepted: ${{ steps.select.output.accepted }}
+          selected: ${{ steps.select.output.selectedCandidateRef }}
+          selectedMeasurement: ${{ steps.select.output.measurementRef }}
+      - id: stop_on_promotion
+        type: if
+        if: ${{ state.accepted }}
+        then:
+          steps:
+            - {id: promoted, type: control, control: break}
+output:
+  candidateRef: ${{ state.selected }}
+  incumbentRef: ${{ input.candidateRef }}
+  baselineMeasurementRef: ${{ steps.baseline.output.measurementRef }}
+  measurementRef: ${{ state.selectedMeasurement }}
+  lastMeasurementRef: ${{ state.lastMeasurement }}
+  decisionRef: ${{ state.decision }}
+  accepted: ${{ state.accepted }}
+  rounds: ${{ state.round }}

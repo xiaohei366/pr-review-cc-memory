@@ -1,0 +1,13 @@
+nodeLinker: hoisted
+blockExoticSubdeps: false
+allowBuilds:
+  'arsi@https://codeload.github.com/ARSI-LAB/ARSI/tar.gz/471faa3004572edfa35a12cadba20e2a9d6cf196': true
+  'arsi@git+https://github.com/ARSI-LAB/ARSI.git': true
+  'arsi-evaluator@git+https://github.com/ARSI-LAB/ARSI-Evaluator.git': true
+  'agent-bundle-core@git+https://github.com/ARSI-LAB/agentbundle.git': true
+  'agentbundle-workspace@git+https://github.com/ARSI-LAB/agentbundle.git': true
+  '@google/genai': false
+  protobufjs: false
+  esbuild: true
+overrides:
+  agent-bundle-core: 'git+https://github.com/ARSI-LAB/agentbundle.git#0.0.2&path:/packages/core'

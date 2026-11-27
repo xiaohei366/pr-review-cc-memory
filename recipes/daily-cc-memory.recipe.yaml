@@ -1,0 +1,29 @@
+schemaVersion: rsi.recipe/v1
+id: daily-cc-memory
+memory: false
+reflection: false
+application:
+  plugin: application.skill
+  config: {directory: ../skills/team-pr-review}
+policy:
+  id: policy.cc-memory
+  config:
+    maxRounds: 3
+    analyzerConcurrency: 2
+    repositoryPaths: []
+    # The hub replaces these examples with today's distilled notes and actual case IDs.
+    shards:
+      - {id: example, text: "A documentation-only edit should preserve its translated counterpart."}
+    taskIds: [case-1, case-2, case-3]
+bindings:
+  evaluator:
+    plugin: evaluator.pr-review
+    config:
+      manifestPath: ${CC_MEMORY_MANIFEST}
+      repositoryPath: ${CC_MEMORY_TARGET}
+      systemPromptPath: ${CC_MEMORY_SYSTEM_PROMPT}
+budget:
+  elapsedWallMs: 21600000
+  operations: 120
+  modelCalls: 100
+  evaluationRuns: 12

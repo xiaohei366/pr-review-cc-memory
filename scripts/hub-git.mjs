@@ -1,0 +1,294 @@
+import { execFileSync } from 'node:child_process';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+export const updateBranch = 'arsi/update-pr-review-skill';
+const folder = 'skills/team-pr-review';
+
+export function command(program, args, opts = {}) {
+  return execFileSync(program, args, {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+    timeout: 180000,
+    ...opts,
+  });
+}
+
+export async function atomicJson(path, value) {
+  await mkdir(dirname(path), { recursive: true });
+  const temp = path + '.' + randomUUID() + '.tmp';
+  try {
+    await writeFile(temp, JSON.stringify(value, null, 2) + '\n', {
+      flag: 'wx',
+    });
+    await rename(temp, path);
+  } finally {
+    await rm(temp, { force: true });
+  }
+}
+
+export function skillPath(path) {
+  if (path !== 'SKILL.md' && !/^references\/[a-z0-9][a-z0-9-]*\.md$/.test(path))
+    throw Error('Unexpected skill path: ' + path);
+  return path;
+}
+
+export function github(repo) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
+    throw Error('Expected owner/repository');
+  const gh = (...args) => command(process.env.GH_PATH || 'gh', args);
+  const api = (path) => JSON.parse(gh('api', path));
+  return {
+    defaultBranch: () => api('repos/' + repo).default_branch,
+    open: () => {
+      const head = encodeURIComponent(repo.split('/')[0] + ':' + updateBranch);
+      const matches = api(
+        'repos/' + repo + '/pulls?state=open&head=' + head,
+      ).filter(
+        (p) =>
+          p.head.repo?.full_name.toLowerCase() === repo.toLowerCase() &&
+          p.head.ref === updateBranch,
+      );
+      if (matches.length > 1) throw Error('Ambiguous automation PR');
+      const pr = matches[0];
+      return (
+        pr && {
+          number: pr.number,
+          url: pr.html_url,
+          headRefOid: pr.head.sha,
+          baseRefName: pr.base.ref,
+        }
+      );
+    },
+    alreadyClosed: (sha, base) => {
+      const head = encodeURIComponent(repo.split('/')[0] + ':' + updateBranch);
+      return api(
+        'repos/' +
+          repo +
+          '/pulls?state=closed&base=' +
+          encodeURIComponent(base) +
+          '&head=' +
+          head +
+          '&per_page=100',
+      ).some(
+        (p) =>
+          p.head.sha === sha &&
+          p.head.repo?.full_name.toLowerCase() === repo.toLowerCase(),
+      );
+    },
+    writePr: (prior, base, file) => {
+      const opts = [
+        '--repo',
+        repo,
+        '--title',
+        '[docs] Update the team PR review skill',
+        '--body-file',
+        file,
+      ];
+      if (prior) gh('pr', 'edit', String(prior.number), ...opts);
+      else gh('pr', 'create', '--base', base, '--head', updateBranch, ...opts);
+    },
+  };
+}
+
+export async function sourceState(stateDir, repo) {
+  const api = github(repo),
+    base = api.defaultBranch(),
+    pr = api.open();
+  if (pr && pr.baseRefName !== base)
+    throw Error('Automation PR targets a different base');
+  const db = join(stateDir, 'target.git');
+  await mkdir(db, { recursive: true });
+  const git = (args, opts = {}) =>
+    command(
+      'git',
+      ['--git-dir', db, '-c', 'core.hooksPath=/dev/null', ...args],
+      opts,
+    );
+  git(['init', '--bare', '--quiet']);
+  const remote = 'https://github.com/' + repo + '.git';
+  const get = (ref) =>
+    git(['ls-remote', '--heads', remote, 'refs/heads/' + ref])
+      .trim()
+      .split(/\s/)[0];
+  const oldBranch = get(updateBranch),
+    parent = pr ? pr.headRefOid : get(base);
+  if (!parent || (pr && parent !== oldBranch))
+    throw Error('PR or branch moved during fetch');
+  git([
+    'fetch',
+    '--no-tags',
+    remote,
+    'refs/heads/' + (pr ? updateBranch : base),
+  ]);
+  if (git(['rev-parse', 'FETCH_HEAD']).trim() !== parent)
+    throw Error('Source changed during fetch');
+  const files = git(['ls-tree', '-rz', parent, '--', folder])
+    .split('\0')
+    .filter(Boolean)
+    .map((entry) => {
+      const [meta, path] = entry.split('\t');
+      if (!meta.startsWith('100644 blob ') || !path.startsWith(folder + '/'))
+        throw Error('Unexpected target entry');
+      return {
+        path: skillPath(path.slice(folder.length + 1)),
+        blob: meta.split(' ')[2],
+      };
+    });
+  return { repo, api, git, remote, base, parent, oldBranch, pr, files, get };
+}
+
+export async function materializeIncumbent(source, dest, seed) {
+  await mkdir(dest, { recursive: true });
+  const files = source.files.length
+    ? source.files
+    : (await readdir(seed, { recursive: true, withFileTypes: true }))
+        .filter((e) => e.isFile())
+        .map((e) => ({
+          path: skillPath(
+            (e.parentPath === seed ? '' : 'references/') + e.name,
+          ),
+        }));
+  for (const file of files) {
+    const path = join(dest, file.path);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(
+      path,
+      file.blob
+        ? source.git(['cat-file', 'blob', file.blob], { encoding: 'buffer' })
+        : await readFile(join(seed, file.path)),
+    );
+  }
+}
+
+export async function publishSkill(source, files, id, body, stateDir, plan) {
+  const { git, api, repo, base, remote } = source;
+  const parent = plan?.parent ?? source.parent;
+  const oldBranch = plan?.oldBranch ?? source.oldBranch;
+  // Earlier plans stored the parent and old branch but not the PR number.
+  const originalPr =
+    plan && Object.hasOwn(plan, 'prNumber')
+      ? plan.prNumber
+      : parent === oldBranch
+        ? source.pr?.number
+        : null;
+  if (plan?.base && plan.base !== base)
+    throw Error('Default branch changed during evaluation');
+  if (
+    !files.some((f) => f.path === 'SKILL.md') ||
+    new Set(files.map((f) => skillPath(f.path))).size !== files.length
+  )
+    throw Error('Invalid promoted skill tree');
+  const dir = await mkdtemp(join(stateDir, 'publish-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') };
+    git(['read-tree', parent], { env });
+    const priorFiles = git([
+      'ls-tree',
+      '-rz',
+      '--name-only',
+      parent,
+      '--',
+      folder,
+    ])
+      .split('\0')
+      .filter(Boolean);
+    if (priorFiles.length) {
+      const removals = priorFiles
+        .map(
+          (path) =>
+            '0 ' +
+            '0'.repeat(40) +
+            '\t' +
+            folder +
+            '/' +
+            skillPath(path.slice(folder.length + 1)) +
+            '\0',
+        )
+        .join('');
+      git(['update-index', '-z', '--index-info'], { env, input: removals });
+    }
+    for (const file of files) {
+      const blob = git(['hash-object', '-w', '--stdin'], {
+        input: Buffer.from(file.base64, 'base64'),
+      }).trim();
+      git(
+        [
+          'update-index',
+          '--add',
+          '--cacheinfo',
+          '100644,' + blob + ',' + folder + '/' + file.path,
+        ],
+        { env },
+      );
+    }
+    const tree = git(['write-tree'], { env }).trim();
+    if (tree === git(['rev-parse', parent + '^{tree}']).trim())
+      throw Error('Selected skill has the same tree as the incumbent');
+    const title = '[docs] Update team review skill from ' + id;
+    const ref = 'refs/heads/' + updateBranch;
+    // A completed push can precede a lost response or an interrupted PR creation.
+    const current = source.get(updateBranch);
+    const open = api.open();
+    const recovered = current !== oldBranch;
+    if (recovered) {
+      if (!current) throw Error('Automation branch removed during evaluation');
+      git(['fetch', '--no-tags', remote, ref]);
+      const identity = git([
+        'show',
+        '-s',
+        '--format=%H%x00%P%x00%T%x00%s',
+        'FETCH_HEAD',
+      ])
+        .trimEnd()
+        .split('\0');
+      if (
+        identity[0] !== current ||
+        identity[1] !== parent ||
+        identity[2] !== tree ||
+        identity[3] !== title
+      )
+        throw Error('Automation branch changed during evaluation');
+    }
+    if (
+      (originalPr && open?.number !== originalPr) ||
+      (open &&
+        ((!originalPr && !recovered) ||
+          open.headRefOid !== current ||
+          (open.baseRefName && open.baseRefName !== base))) ||
+      (!open && source.get(base) !== parent)
+    )
+      throw Error('Incumbent or automation PR changed during evaluation');
+    if (recovered && !open && api.alreadyClosed?.(current, base))
+      throw Error('The update PR for this experiment was closed');
+    const head = recovered
+      ? current
+      : git(['commit-tree', tree, '-p', parent, '-m', title]).trim();
+    if (!recovered)
+      git([
+        'push',
+        '--force-with-lease=' + ref + ':' + oldBranch,
+        remote,
+        head + ':' + ref,
+      ]);
+    const file = join(dir, 'body.md');
+    await writeFile(file, body);
+    api.writePr(open, base, file);
+    const updated = api.open();
+    if (updated?.headRefOid !== head)
+      throw Error('Could not verify published skill head for ' + repo);
+    return { url: updated.url, head };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

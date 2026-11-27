@@ -1,0 +1,12 @@
+type: object
+additionalProperties: false
+required: [candidateRef, incumbentRef, baselineMeasurementRef, measurementRef, lastMeasurementRef, decisionRef, accepted, rounds]
+properties:
+  candidateRef: {type: string}
+  incumbentRef: {type: string}
+  baselineMeasurementRef: {type: string}
+  measurementRef: {type: string}
+  lastMeasurementRef: {type: [string, 'null']}
+  decisionRef: {type: [string, 'null']}
+  accepted: {type: boolean}
+  rounds: {type: integer, minimum: 0}
