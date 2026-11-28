@@ -289,4 +289,19 @@ test('note synchronization appends canonical notes to a disposable team reposito
     syncNotes({ inbox, remote, branch: 'main' }),
     /Append-only note conflict/,
   );
+  const teamHead = await git(remote, ['rev-parse', 'main']);
+  for (const sensitive of [
+    'GH_TOKEN=CANARY_SECRET',
+    '192.0.2.13',
+    'Authorization: private',
+  ]) {
+    const modified = body.replace(note.evidence, sensitive);
+    assert.equal(noteFile(day, name, modified), false);
+    await writeFile(join(inbox, day, name), modified);
+    await assert.rejects(
+      syncNotes({ inbox, remote, branch: 'main' }),
+      /Unexpected note format/,
+    );
+  }
+  assert.equal(await git(remote, ['rev-parse', 'main']), teamHead);
 });

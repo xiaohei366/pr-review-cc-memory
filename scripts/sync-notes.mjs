@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { git, isMain, redact } from '../src/ingest/common.mjs';
+import { git, isMain, redactConversationText } from '../src/ingest/common.mjs';
 
 export function noteFile(day, file, body) {
   const m = /^([a-z0-9][a-z0-9-]{0,38})-([a-f0-9]{16})\.md$/.exec(file);
@@ -45,7 +45,11 @@ export function noteFile(day, file, body) {
         fields
           .slice(1)
           .every(
-            (v) => v.length <= 600 && v === redact(v) && !/[<>@]|\]\(/.test(v),
+            (v) =>
+              v.length <= 600 &&
+              v.trim() &&
+              v === redactConversationText(v) &&
+              !/[<>@]|\]\(/.test(v),
           )
       );
     })
@@ -61,7 +65,7 @@ async function safeDirectory(dir) {
     await mkdir(dir);
   }
 }
-export async function syncNotes({ inbox, remote, branch }) {
+export function validateSyncTarget(remote, branch) {
   if (
     !remote ||
     remote.startsWith('-') ||
@@ -71,6 +75,10 @@ export async function syncNotes({ inbox, remote, branch }) {
     throw new Error('Supply a team Git remote without embedded credentials.');
   if (!/^[A-Za-z0-9][\w/-]*$/.test(branch) || branch.includes('..'))
     throw new Error('Expected a team branch name.');
+}
+
+export async function syncNotes({ inbox, remote, branch }) {
+  validateSyncTarget(remote, branch);
   const tmp = await mkdtemp(join(tmpdir(), 'cc-memory-sync-'));
   try {
     const repo = join(tmp, 'team');

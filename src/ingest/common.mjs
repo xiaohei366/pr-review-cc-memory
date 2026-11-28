@@ -78,6 +78,28 @@ export function redact(text, { preserveMarkup = false } = {}) {
     .replace(/[\x00-\x08\x0B-\x1F\x7F]/g, ' ');
   return preserveMarkup ? sanitized : sanitized.replace(/<\/?[^>]*>/g, '');
 }
+export function redactConversationText(text) {
+  const visible = text.replace(
+    /<oai-mem-citation>[\s\S]*?(?:<\/oai-mem-citation>|$)/gi,
+    '',
+  );
+  return redact(visible, { preserveMarkup: true })
+    .replace(
+      /\b(?:[A-Z_][A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY|ACCESS_KEY|PRIVATE_KEY))\b["']?\s*[:=]\s*["']?[^"'\s;,}\]]+/gi,
+      '[credential]',
+    )
+    .replace(/\b(?:Cookie|Set-Cookie|Authorization):[^\r\n]+/gi, '[credential]')
+    .replace(
+      /\b[A-Fa-f0-9]{8}-(?:[A-Fa-f0-9]{4}-){3}[A-Fa-f0-9]{12}\b/g,
+      '[identifier]',
+    )
+    .replace(/(?:^|(?<=[\s([]))@[\w.-]+/g, '[identity]')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[address]')
+    .replace(
+      /(?<!\d)(?:\+?\d{1,3}[- ()]+)?(?:1[3-9]\d{9}|\(\d{3}\)\s*\d{3}[- ]\d{4})(?!\d)/g,
+      '[phone]',
+    );
+}
 export function isDateInRange(date, since, before) {
   const value = Date.parse(date);
   return (

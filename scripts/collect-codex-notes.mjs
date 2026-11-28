@@ -21,7 +21,7 @@ import {
   git,
   isDateInRange,
   isMain,
-  redact,
+  redactConversationText,
 } from '../src/ingest/common.mjs';
 import { noteFile } from './sync-notes.mjs';
 
@@ -109,28 +109,6 @@ function removeSystemBlocks(parts) {
     return visible + text.slice(cursor, end);
   });
 }
-function cleanedText(text) {
-  const visible = text.replace(
-    /<oai-mem-citation>[\s\S]*?(?:<\/oai-mem-citation>|$)/gi,
-    '',
-  );
-  return redact(visible, { preserveMarkup: true })
-    .replace(
-      /\b(?:[A-Z_][A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY|ACCESS_KEY|PRIVATE_KEY))\b["']?\s*[:=]\s*["']?[^"'\s;,}\]]+/gi,
-      '[credential]',
-    )
-    .replace(/\b(?:Cookie|Set-Cookie|Authorization):[^\r\n]+/gi, '[credential]')
-    .replace(
-      /\b[A-Fa-f0-9]{8}-(?:[A-Fa-f0-9]{4}-){3}[A-Fa-f0-9]{12}\b/g,
-      '[identifier]',
-    )
-    .replace(/(?:^|(?<=[\s([]))@[\w.-]+/g, '[identity]')
-    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[address]')
-    .replace(
-      /(?<!\d)(?:\+?\d{1,3}[- ()]+)?(?:1[3-9]\d{9}|\(\d{3}\)\s*\d{3}[- ]\d{4})(?!\d)/g,
-      '[phone]',
-    );
-}
 function message(payload) {
   if (
     payload?.type !== 'message' ||
@@ -147,7 +125,7 @@ function message(payload) {
     )
     .map((part) => part.text);
   const visible = payload.role === 'user' ? removeSystemBlocks(parts) : parts;
-  const content = visible.map(cleanedText).filter((text) => text.trim());
+  const content = visible.map(redactConversationText).filter((text) => text.trim());
   if (content.length) return { role: payload.role, content };
 }
 async function filesIn(directory) {
@@ -353,7 +331,7 @@ export async function collect(opts, invoke = codexJson) {
             typeof v !== 'string' ||
             !v.trim() ||
             /[\n\r<>@]|\]\(/.test(v) ||
-            cleanedText(v) !== v,
+            redactConversationText(v) !== v,
         )
       )
         throw new Error('Distilled note failed the portable text check.');

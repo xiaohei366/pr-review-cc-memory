@@ -41,16 +41,34 @@ Reviewers and session distillers have paginated file listing, reading and litera
 ## What gets measured
 
 1. The hub selects three distinct merged PRs. Each reviewed snapshot must have at least one actionable inline review comment that started a thread. A confirmed fix counts toward recall. An unacted critique supplies a noise example. General PR discussion, approvals and replies alone do not qualify a PR. Automatic selection skips ineligible PRs and continues looking. If the window yields fewer than three, collection stops. A rejected `--pins` entry or `--prepared` case is identified by its PR number.
-2. Use `--require-confirmed` to require a confirmed fix in every replay PR. This retains unacted critiques from the same reviewed snapshot. Both arms see the same patch and a read-only tree of the reviewed head before the fix. The reviewer can look up callers, contracts and neighboring files at the diff's right-side line numbers. The judge receives evidence separately. SDK measurements record routed documents, rule IDs, source digests and verdicts. Results are cached by comparison conditions and skill digest.
+2. Use `--require-confirmed` to require a confirmed fix in every replay PR. This retains unacted critiques from the same reviewed snapshot. Both arms see the same patch and a read-only tree of the reviewed head before the fix. The reviewer can look up callers, contracts and neighboring files at the diff's right-side line numbers. The judge matches findings to historical labels by meaning. SDK measurements record routed documents, rule IDs, source digests and verdicts. Each PR has its own cache entry tied to the reviewed commits, labels, delivered prompt, model settings, evaluator implementation and Skill. A sliding window evaluates only cache misses.
 3. The ARSI policy analyzes the learning shards in parallel. The built-in organizer receives their proposals and an empty evidence-reference array. The target validates the Markdown skill tree. On regression, the selector returns rule-level feedback for another bounded round.
-4. Promotion requires independent recall and noise gates. On a quality tie the skill can grow within the application limits. The organizer preserves valid rules and prunes obsolete, duplicate or noisy ones. The selected tree is written to `arsi/update-pr-review-skill` for human merge. An existing open PR supplies the next incumbent. A publishing run acknowledges its evidence after successful promotion or an explicit organizer `no-change`. A final rejected candidate leaves the evidence eligible for retry.
+4. Promotion requires independent recall and noise gates and a maximum of six findings on every replay PR. The selector rejects an over-limit candidate and gives the organizer the affected PR count and rule contributions. On a quality tie the skill can grow within the application limits. The organizer preserves valid rules and prunes obsolete, duplicate or noisy ones. The selected tree is written to `arsi/update-pr-review-skill` for human merge. Its PR description lists unmatched findings for maintainer review. An existing open PR supplies the next incumbent. A publishing run acknowledges its evidence after successful promotion or an explicit organizer `no-change`. A final rejected candidate leaves the evidence eligible for retry.
 5. To inspect transfer to a different fork PR after publication, run `node scripts/verify-published-skill.mjs --run .rsi/cc-memory/runs/ID --probe-pr NUMBER`. It checks the actual published bytes and records application evidence separately from the selection metrics.
 
 For an optimizer change after a rejected experiment, use `--prepared --repeat-of PREVIOUS_ID --id NEW_ID` to run a controlled comparison. The hub verifies the original source digest, replay cohort and target head before the repeat. The previous decision and daily watermark are retained. Use `node scripts/export-experiment.mjs --id ID` for a shareable metric and call timeline. `node scripts/audit-run.mjs --id ID` summarizes the native agent tool receipts.
 
-The default model is `gpt-6.2-sol` with `xhigh` reasoning. Set `CC_MEMORY_MODEL` and `CC_MEMORY_EFFORT` before starting a run to override them. Codex controls sampling on its native CLI. Model output can vary between runs. Noise is counted per PR and includes unsupported new findings as well as unacted or duplicate critiques. Three PRs provide a regression check on this cohort. More claims about daily review quality require additional held-out days.
+The default model is `gpt-6.2-sol` with `xhigh` reasoning. Set `CC_MEMORY_MODEL` and `CC_MEMORY_EFFORT` before starting a run to override them. Codex controls sampling on its native CLI. Model output can vary between runs. Noise is the sum of first matches to unacted critiques and repeated matches to the same label, divided by the number of PRs. Unmatched findings count toward the six-finding maximum. Three PRs provide a regression check on this cohort. More claims about daily review quality require additional held-out days.
 
 The recipe bounds elapsed time, ARSI operations, evaluations and consolidation rounds. Native Codex turns may contain multiple provider requests. ARSI rejects a hard `modelCalls` limit on this backend. SDK replay calls and native agent turn receipts remain separately inspectable.
+
+## Optional local pre-push collection
+
+To collect from a development checkout on push, run the installer from this project. Supply the team inbox Git remote and the handle used for your notes.
+
+```sh
+node scripts/install-pre-push.mjs --repo /path/to/development-checkout --handle my-handle --remote git@github.com:my-team/review-inbox.git
+```
+
+The installer enables collection only for the configured checkout. It keeps the existing hooks and their exit decisions. The new hook closes its input and output, starts a detached worker, and returns while collection is still running. The worker uses the usual session filters, redaction and note validation, then syncs the private inbox to the configured team remote. Git operations from the worker suppress recursive collection.
+
+By default a worker distills up to 20 eligible sessions and waits six hours between attempts, including failed attempts. Use `--limit`, `--interval-minutes`, `--branch` (default `main`), or `--sessions` to override those settings. Concurrent pushes share a local lock. The installer prints its state directory inside the Git directory. Removing its `enabled` file pauses collection until the installer runs again. `worker.log` records start, completion counts, or the failing stage and available error code. Check this log to confirm delivery.
+
+To disable collection and remove its registration, run the following command. Queued workers check the switch before collecting and again before syncing.
+
+```sh
+node scripts/install-pre-push.mjs --repo /path/to/development-checkout --uninstall
+```
 
 ## Operations
 
