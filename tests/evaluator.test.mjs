@@ -7,9 +7,27 @@ import { Evaluator } from 'arsi-evaluator';
 import { anchored, checkPreviousProbe, publishedReviewInput, readPublishedSkill, verifyFrozenInputs, verifyMeasuredInputs } from '../scripts/verify-published-skill.mjs';
 import { score } from '../src/evaluator-plugin/benchmark.mjs';
 import { aggregate } from '../src/arsi-plugin/evaluator-pr-review/measurement.mjs';
-import { git, routeSkill, sha256 } from '../src/evaluator-plugin/replay.mjs';
+import { git, loadCases, routeSkill, sha256 } from '../src/evaluator-plugin/replay.mjs';
 import { readReviewInput, selectReviewInput } from '../src/evaluator-plugin/review-input.mjs';
 import { effectiveRoutes, reviewProtocol, routesPath, skillRoot } from '../src/review-layout.mjs';
+
+test('a prepared cohort needs actionable review evidence on each PR', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'cc-replay-cohort-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  const path = join(dir, 'replay.json');
+  const label = kind => ({id: 'thread', kind, path: 'src/jobs.js', description: 'Review of the retry condition'});
+  const cases = ['1', '2', '3'].map(id => ({
+    id, baseSha: 'a'.repeat(40), headSha: 'b'.repeat(40), labels: [label('confirmed_fix')],
+  }));
+  for (const labels of [[], [label('non_actionable')]]) {
+    cases[1].labels = labels;
+    await writeFile(path, JSON.stringify({cases}));
+    await assert.rejects(loadCases(path), /PR #2 requires an actionable inline review comment/);
+  }
+  cases[1].labels = [label('unacted_critique')];
+  await writeFile(path, JSON.stringify({cases}));
+  assert.deepEqual((await loadCases(path)).cases, cases);
+});
 
 test('noise counts unsupported, unacted and repeated findings independently of recall', () => {
   const labels = [

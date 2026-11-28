@@ -46,9 +46,11 @@ export async function git(directory, args, signal) {
   return stdout;
 }
 
-export async function loadCases(path) {
-  const raw = await readFile(path);
-  const { cases } = JSON.parse(raw);
+export function hasReviewEvidence(labels, requireConfirmed = false) {
+  return labels.some(({kind}) => kind === 'confirmed_fix' || (!requireConfirmed && kind === 'unacted_critique'));
+}
+
+export function validateReplayCases(cases, requireConfirmed = false) {
   if (!Array.isArray(cases) || cases.length !== 3)
     throw Error('Expected exactly three held-out PR cases');
   const ids = new Set();
@@ -81,9 +83,18 @@ export async function loadCases(path) {
         throw Error('Invalid replay label for ' + item.id);
       seen.add(label.id);
     }
+    if (!hasReviewEvidence(item.labels, requireConfirmed))
+      throw Error('Replay PR #' + item.id + ' requires ' +
+        (requireConfirmed ? 'a confirmed fix' : 'an actionable inline review comment'));
   }
-  if (!cases.some((c) => c.labels.some((l) => l.kind === 'confirmed_fix')))
+  if (!cases.some((c) => hasReviewEvidence(c.labels, true)))
     throw Error('A replay set with no confirmed fixes cannot measure recall');
+}
+
+export async function loadCases(path) {
+  const raw = await readFile(path);
+  const { cases } = JSON.parse(raw);
+  validateReplayCases(cases);
   return { cases, digest: sha256(raw), raw };
 }
 

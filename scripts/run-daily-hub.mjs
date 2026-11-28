@@ -20,6 +20,7 @@ import { restoreSeedTopic, verifyRestorations } from './restore-seed-topic.mjs';
 import { collectionRoles, loadRoles, reserve, saveRoles } from './pr-roles.mjs';
 import { reviewBaseline } from './review-baseline.mjs';
 import { nativeTopics, reviewProtocol, skillRoot } from '../src/review-layout.mjs';
+import { validateReplayCases } from '../src/evaluator-plugin/replay.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = join(project, 'node_modules/arsi/dist/src/entries/cli/main.js');
@@ -167,10 +168,7 @@ async function main() {
   const manifestPath = join(input, 'replay.json'),
     held = await json(manifestPath),
     metadata = await json(join(input, 'collection.json'));
-  if (held.cases.length !== 3)
-    throw Error('The daily held-out cohort must contain three cases');
-  if (o['require-confirmed'] && held.cases.some(c => !c.labels.some(l => l.kind === 'confirmed_fix')))
-    throw Error('Every held-out PR must have a confirmed fix');
+  validateReplayCases(held.cases, o['require-confirmed']);
   let id =
     o.id ?? 'cc-memory-' + digest([reviewProtocol, o.target, shards, held]).slice(0, 16);
   if (!o.id) {

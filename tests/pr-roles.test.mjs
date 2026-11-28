@@ -232,14 +232,14 @@ test('rolling CLI fills the replay window and training shards from distinct hist
     timestamp = '2026-11-01T12:00:00Z';
   const responses = {};
   for (const [repo, numbers] of [
-    [history, [41, 42, 43, 44]],
+    [history, [40, 41, 45, 42, 43, 44]],
     [target, [50, 51]],
   ]) {
     responses[
       'repos/' +
         repo +
         '/pulls/comments?sort=updated&direction=desc&per_page=100&page=1'
-    ] = numbers.map((n) => ({
+    ] = numbers.filter(n => n !== 40).map((n) => ({
       pull_request_url: 'https://api.github.com/repos/' + repo + '/pulls/' + n,
     }));
     for (const n of numbers) {
@@ -252,7 +252,15 @@ test('rolling CLI fills the replay window and training shards from distinct hist
         merge_commit_sha: merge,
         base: { sha: head },
         head: { sha: head },
+        comments: n === 40 ? 1 : 0,
+        review_comments: n === 40 ? 0 : 1,
       };
+      if (n === 40) {
+        // PR discussion is available but has no inline review comment.
+        responses[endpoint + '/comments?per_page=100'] = [[]];
+        responses['repos/' + repo + '/issues/40/comments?per_page=100'] = [[{id:4001, body:'General discussion'}]];
+        continue;
+      }
       if (n === 41 || n === 50) continue; // No comment endpoint: even triage would fail.
       const c = {
         id: n * 100,
@@ -262,6 +270,7 @@ test('rolling CLI fills the replay window and training shards from distinct hist
         commit_id: head,
         body: 'fixture',
         path: 'src/a.js',
+        ...(n === 45 ? {in_reply_to_id: 4499} : {}),
       };
       responses[endpoint + '/comments?per_page=100'] = [[c]];
       const key = digest(
@@ -306,7 +315,7 @@ test('rolling CLI fills the replay window and training shards from distinct hist
   const cli = fileURLToPath(
     new URL('../scripts/collect-github.mjs', import.meta.url),
   );
-  await command(
+  const collect = (...extra) => command(
     process.execPath,
     [
       cli,
@@ -322,9 +331,11 @@ test('rolling CLI fills the replay window and training shards from distinct hist
       dir,
       '--before',
       '2026-11-02',
+      ...extra,
     ],
     { cwd: dir, env: { ...process.env, GH_PATH: process.execPath } },
   );
+  await collect();
   const collected = await readJson(join(out, 'collection.json'));
   assert.deepEqual(
     collected.replay.map((p) => p.number),
@@ -334,6 +345,14 @@ test('rolling CLI fills the replay window and training shards from distinct hist
     collected.learning.map((p) => p.number),
     [51],
   );
+  await t.test('explicit pins require an inline root rather than a discussion or a reply', async () => {
+    for (const number of [40, 45]) {
+      await assert.rejects(
+        collect('--pins', String(number)),
+        error => error.stderr.includes('No inline review comments for pinned PR #' + number),
+      );
+    }
+  });
 });
 test('confirmed-only replay picks one pre-fix snapshot and retains its noise examples', () => {
   const noise = { reviewSha: 'before-fix', kind: 'unacted_critique' };

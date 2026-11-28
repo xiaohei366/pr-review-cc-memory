@@ -14,6 +14,7 @@ import {
 } from '../src/ingest/common.mjs';
 import { repairEvidence } from '../src/ingest/repair-evidence.mjs';
 import { allows, loadRoles } from './pr-roles.mjs';
+import { hasReviewEvidence } from '../src/evaluator-plugin/replay.mjs';
 
 const rubric = 'review-outcome/v2';
 const kinds = ['confirmed_fix', 'unacted_critique', 'non_actionable'];
@@ -153,7 +154,7 @@ export function replayGroup(labels, requireConfirmed = false) {
   // the most actionable thread roots; preserve chronological input order on ties.
   const count = (g) => g.filter((x) => x.kind !== 'non_actionable').length;
   return (
-    [...groups.values()].filter(group => !requireConfirmed || group.some(l => l.kind === 'confirmed_fix')).sort(
+    [...groups.values()].filter(group => hasReviewEvidence(group, requireConfirmed)).sort(
       (a, b) => count(b) - count(a) || b.length - a.length,
     )[0] ?? []
   );
@@ -165,7 +166,7 @@ async function classify(repo, out, repository, pr) {
       true,
     )
   )
-    .filter((c) => !c.in_reply_to_id && relativePath(c.path))
+    .filter((c) => !c.in_reply_to_id && relativePath(c.path) && c.body?.trim())
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   if (!comments.length) return [];
   const key = digest(
@@ -313,12 +314,11 @@ export async function collect(v) {
     }
     const labels = await classify(v.repo, out, github, pr);
     const group = replayGroup(labels, v['require-confirmed']);
-    if (!group.some((l) => l.kind !== 'non_actionable')) {
-      if (pinned)
-        throw new Error(
-          (v['require-confirmed'] ? 'No confirmed fix' : 'No actionable review signal') + ' for pinned PR #' + pr.number,
-        );
-      return;
+    if (!group.length) {
+      if (!pinned) return;
+      const suffix = ' for pinned PR #' + pr.number;
+      if (!labels.length) throw new Error('No inline review comments' + suffix);
+      throw new Error((v['require-confirmed'] ? 'No confirmed fix' : 'No actionable inline review comment') + suffix);
     }
     const headSha = group[0].reviewSha;
     await ensureObject(v.repo, github, pr.base.sha, pr.number);
@@ -357,7 +357,7 @@ export async function collect(v) {
   }
   if (cases.length !== 3)
     throw new Error(
-      'Three distinct eligible merged PRs are required; found ' +
+      'Three distinct eligible merged PRs with actionable inline review comments are required; found ' +
         cases.length +
         '.',
     );
