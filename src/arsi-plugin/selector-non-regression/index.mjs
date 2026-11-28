@@ -1,5 +1,6 @@
 import { metricSelectorContract } from 'arsi';
 import { validateSkill } from '../application-skill/index.mjs';
+import { maxFindingsLimit } from '../../evaluator-plugin/benchmark.mjs';
 
 function scalar(m, name) {
   const item = m.metrics[name];
@@ -9,9 +10,12 @@ function scalar(m, name) {
 }
 
 export function gate(before, after, epsilon) {
+  if (!Number.isSafeInteger(after.maxFindingsPerPr) || after.maxFindingsPerPr < 0)
+    throw Error('Missing or invalid maxFindingsPerPr');
   const recallLoss = after.recall < before.recall - epsilon;
   const noiseGain = after.noise > before.noise + epsilon;
-  return { accepted: !recallLoss && !noiseGain, recallLoss, noiseGain };
+  const overLimit = after.maxFindingsPerPr > maxFindingsLimit;
+  return { accepted: !recallLoss && !noiseGain && !overLimit, recallLoss, noiseGain, overLimit };
 }
 
 async function ruleImpact(measurement, context) {
@@ -25,6 +29,29 @@ async function ruleImpact(measurement, context) {
 
 async function regressionFeedback(outcome, before, after, context) {
   const messages = [];
+  if (outcome.overLimit) {
+    const extension = after.extensions.find(item => item.schemaId === 'cc-memory.finding-summary/v2');
+    if (!extension) throw Error('Missing per-PR finding counts for an over-limit candidate');
+    const summary = await context.artifacts.readJson(extension.artifactRef);
+    const breached = summary.perPr.filter(row => row.findingCount > maxFindingsLimit);
+    if (summary.limit !== maxFindingsLimit || !breached.length || breached.length !== summary.overLimitPrCount ||
+        Math.max(...breached.map(row => row.findingCount)) !== summary.maxFindingsPerPr ||
+        summary.maxFindingsPerPr !== scalar(after, 'maxFindingsPerPr'))
+      throw Error('Inconsistent per-PR finding limit summary');
+    const counts = new Map();
+    for (const row of breached) {
+      for (const {ruleId, count} of row.ruleCounts) {
+        const id = ruleId || '(general review)';
+        counts.set(id, (counts.get(id) ?? 0) + count);
+      }
+    }
+    const attribution = [...counts].sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, count]) => id + ' (' + count + ')').join(', ');
+    messages.push('Over-limit replay PRs: ' + breached.length +
+      '. Maximum findings on one PR: ' + summary.maxFindingsPerPr +
+      ' (fixed limit ' + maxFindingsLimit + '). Findings attributed across those PRs: ' + attribution +
+      '. Narrow overlapping checks and prioritize the highest-impact distinct findings.');
+  }
   if (outcome.recallLoss || outcome.noiseGain) {
     const old = await ruleImpact(before, context);
     const next = await ruleImpact(after, context);
@@ -54,25 +81,25 @@ export const selectorDefinition = {
         }
         if (before.comparisonKey !== after.comparisonKey) throw new Error('Replay conditions changed between candidates');
         const metrics = m => {
-          const result = { recall: scalar(m, 'recall'), noise: scalar(m, 'noise') };
+          const result = { recall: scalar(m, 'recall'), noise: scalar(m, 'noise'), maxFindingsPerPr: scalar(m, 'maxFindingsPerPr') };
           const bytes = m.metrics.bytes;
           if (bytes?.status === 'available' && bytes.value.kind === 'scalar' && Number.isFinite(bytes.value.value))
             result.bytes = bytes.value.value;
           return result;
         };
         const old = metrics(before), next = metrics(after);
-        for (const name of ['recall', 'noise']) {
+        for (const name of ['recall', 'noise', 'maxFindingsPerPr']) {
           if (!before.metrics[name].definitionRef || before.metrics[name].definitionRef !== after.metrics[name].definitionRef)
             throw new Error('Incomparable metric definitions for ' + name);
         }
         const epsilon = config.epsilon ?? 0;
         const result = gate(old, next, epsilon);
         const accepted = result.accepted && before.candidateRef !== after.candidateRef;
-        const reason = accepted ? 'Recall and noise passed their independent quality gates.' :
-          before.candidateRef === after.candidateRef ? 'Incumbent is unchanged.' : await regressionFeedback(result, before, after, context);
+        const reason = accepted ? 'Recall and noise passed their independent gates and every PR stayed within the finding limit.' :
+          result.accepted ? 'Incumbent is unchanged.' : await regressionFeedback(result, before, after, context);
         const decisionRef = await services.artifacts.putJson({ schemaVersion: 'cc-memory.selection/v1', incumbentMeasurementRef, candidateMeasurementRef, before: old, after: next, epsilon, accepted, reason });
         return {
-          accepted, reason, decisionRef, candidateFeasible: !result.recallLoss && !result.noiseGain,
+          accepted, reason, decisionRef, candidateFeasible: result.accepted,
           selectedCandidateRef: accepted ? after.candidateRef : before.candidateRef,
           measurementRef: accepted ? candidateMeasurementRef : incumbentMeasurementRef,
           metric: 'recall', incumbentValue: old.recall, candidateValue: next.recall, selectedValue: accepted ? next.recall : old.recall,

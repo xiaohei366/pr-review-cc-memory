@@ -12,6 +12,19 @@ import {
   updateBranch,
 } from '../scripts/hub-git.mjs';
 import { advancesWatermark, latestCutoff, organizerStatus, readSelection } from '../scripts/selection.mjs';
+import {unmatchedSection} from '../scripts/finding-report.mjs';
+
+test('the PR body shows unmatched findings as literal redacted text and distinguishes a measured zero', () => {
+  const section = unmatchedSection({unmatchedCount:1, perPr:[{prId:'71', unmatched:[
+    {file:'src/jobs.js',line:4,summary:'Missing retry.\n## @review-team token=example'},
+  ]}]}, 'ARSI-LAB/ARSI');
+  assert.match(section, /1 findings? had no historical label match/);
+  assert.match(section, /github\.com\/ARSI-LAB\/ARSI\/pull\/71/);
+  assert.match(section, /\n    src\/jobs\.js:4  Missing retry\./);
+  assert.doesNotMatch(section, /\n## @|token=example/);
+  assert.match(unmatchedSection({unmatchedCount:0,perPr:[]},'owner/repo'), /0 findings/);
+  assert.throws(() => unmatchedSection(null,'owner/repo'), /Re-evaluate/);
+});
 
 test('publishing a prepared historical comparison preserves a later ingestion cutoff', () => {
   assert.equal(latestCutoff('2026-11-19', '2026-11-15'), '2026-11-19');

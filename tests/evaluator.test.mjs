@@ -29,14 +29,16 @@ test('a prepared cohort needs actionable review evidence on each PR', async t =>
   assert.deepEqual((await loadCases(path)).cases, cases);
 });
 
-test('noise counts unsupported, unacted and repeated findings independently of recall', () => {
+test('a historical critique and repeat matches count as noise; novel findings remain reportable', () => {
   const labels = [
     { id: 'A', kind: 'confirmed_fix' },
     { id: 'B', kind: 'unacted_critique' },
     { id: 'C', kind: 'non_actionable' },
   ];
-  const findings = Array.from({ length: 5 }, () => ({ ruleId: 'check-one' }));
-  const decisions = ['A', 'B', 'A', 'unsupported', 'supported'].map(
+  const findings = Array.from({ length: 5 }, (_, i) => ({
+    ruleId: i === 4 ? '' : 'check-one', problem: 'An independent\ncondition', file:'src.js', line:i + 1,
+  }));
+  const decisions = ['A', 'B', 'A', 'B', 'unmatched'].map(
     (id, index) => ({
       index,
       reason: 'source behavior',
@@ -44,8 +46,11 @@ test('noise counts unsupported, unacted and repeated findings independently of r
       labelId: id.length === 1 ? id : '',
     }),
   );
-  const result = score(labels, findings, decisions);
-  assert.deepEqual([result.hits, result.noise, result.confirmed], [1, 3, 1]);
+  const result = score(labels, findings, [...decisions].reverse());
+  assert.deepEqual([result.hits, result.unacted, result.duplicates, result.noise, result.confirmed], [1, 1, 2, 3, 1]);
+  assert.equal(result.findingCount,5);
+  assert.deepEqual(result.ruleCounts,[{ruleId:'check-one',count:4},{ruleId:'',count:1}]);
+  assert.deepEqual(result.unmatched,[{file:'src.js',line:5,summary:'An independent condition'}]);
   assert.deepEqual(result.rules, [
     { ruleId: 'check-one', excessNoise: 3, matchedFixes: 1 },
   ]);
@@ -61,6 +66,23 @@ test('noise counts unsupported, unacted and repeated findings independently of r
       ]),
     /unknown label/,
   );
+  for (const classification of ['supported','unsupported'])
+    assert.throws(()=>score(labels,findings,[...decisions.slice(0,-1),{...decisions.at(-1),classification}]), /Invalid judge decision/);
+  assert.throws(()=>score(labels,findings,[...decisions.slice(0,-1),{...decisions.at(-1),labelId:'B'}]),/has a label/);
+});
+
+test('archived support-based verdicts retain their historical noise and have no volume measurement', () => {
+  const legacy = {confirmed:1,hits:1,noise:2,unacted:0,duplicates:0,unsupported:2,rules:[]};
+  const records = ['1','2','3'].map(taskId=>({key:{taskId},verdict:{details:legacy}}));
+  const old=aggregate(records,100);
+  assert.equal(old.scoringProtocol,'historical-support/v1');
+  assert.equal(old.noise,2);
+  assert.equal(old.maxFindingsPerPr,undefined);
+  const newVerdict=score([{id:'A',kind:'confirmed_fix'}],[],[]);
+  const current={key:{taskId:'3'},verdict:{details:newVerdict},solve:{finalText:'{"findings":[]}'}};
+  assert.throws(()=>aggregate([...records.slice(0,2),current],100),/mix legacy/);
+  current.solve.finalText='{"findings":[{}]}';
+  assert.throws(()=>aggregate([...records.slice(0,2),current],100),/Inconsistent historical match or finding counts/);
 });
 
 test('skill routing includes index and matched linked topics', () => {
@@ -294,14 +316,14 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
     'import {benchmark} from ' + JSON.stringify(benchmarkURL) + ';',
     'import {solver} from ' + JSON.stringify(solverURL) + ';',
     "export const inject=['evaluator']; export function apply(ctx){",
-    "ctx.evaluator.register('benchmark','replay-fixture',v=>v,c=>benchmark(c,async ({prompt,allowReadOnlyTools})=>{assert.ok(!allowReadOnlyTools);assert.ok(prompt.includes('private-truth'));return {decisions:[{index:0,classification:'matched',labelId:'private-truth',reason:'direct match'}]};}));",
+    "ctx.evaluator.register('benchmark','replay-fixture',v=>v,c=>benchmark(c,async ({prompt,allowReadOnlyTools,schema})=>{assert.equal(allowReadOnlyTools,false);assert.deepEqual(schema.properties.decisions.items.properties.classification.enum,['matched','unmatched']);assert.ok(prompt.includes('private-truth'));return {decisions:Array.from({length:7},(_,i)=>({index:i,classification:i?'unmatched':'matched',labelId:i?'':'private-truth',reason:'semantic comparison'}))};}));",
     "ctx.evaluator.register('solver','skill-fixture',v=>v,c=>solver(c,async ({prompt,cwd,allowReadOnlyTools})=>{",
     "assert.equal(allowReadOnlyTools,true); assert.ok(!prompt.includes('private-truth')); assert.ok(prompt.includes('export const value = 0;'));",
     "for(const text of ['OFFICIAL-REVIEW-CORE','ROUTED-CONTRACT-TOPIC','FROZEN-REPO-INSTRUCTIONS','FROZEN-API-GUIDE']) assert.equal(prompt.split(text).length,2);",
     "for(const text of ['UNRELATED-REPO-GUIDE','UNRELATED-DOCS-TOPIC','docs/missing.md']) assert.ok(!prompt.includes(text));",
     "assert.equal((await readFile(join(cwd,'src.js'),'utf8')).trim(),'export const value = 0;');",
     "await access(join(cwd,'caller.js')); for(const path of ['.git','.agents','.codex','later-fix.js','.cc-review-mounted-skill']) await assert.rejects(access(join(cwd,path)));",
-    "return { findings:[{file:'src.js',line:1,severity:'Important',problem:'unexpected zero',evidence:'value changed to zero',ruleId:'check-one'}] };})); }",
+    "return {findings:Array.from({length:7},(_,i)=>({file:'src.js',line:1,severity:'Important',problem:i?'Novel condition '+i:'unexpected zero',evidence:'value changed to zero',ruleId:'check-one'}))};})); }",
   ].join('\n');
   await writeFile(join(dir, 'plugin.mjs'), moduleSource);
   const patchPath = join(dir, 'patch.yaml');
@@ -356,6 +378,12 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
     [summary.recall, summary.noise, summary.hits, summary.bytes],
     [1, 0, 3, 30],
   );
+  assert.equal(summary.maxFindingsPerPr,7);
+  assert.equal(summary.findingSummary.unmatchedCount,18);
+  assert.equal(summary.findingSummary.overLimitPrCount,3);
+  assert.deepEqual(summary.findingSummary.perPr.map(p=>p.prId).sort(),['1','2','3']);
+  assert.ok(summary.findingSummary.perPr.every(p=>p.findingCount===7 && p.unmatched.length===6));
+  assert.ok(result.snapshot.records.every(r=>!r.verdict.passed));
   assert.ok(
     result.snapshot.records.every(
       (r) =>

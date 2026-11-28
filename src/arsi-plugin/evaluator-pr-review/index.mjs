@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agentbenchContract } from 'arsi';
 import { Evaluator } from 'arsi-evaluator';
 import { defaultModel, defaultEffort } from '../../codex.mjs';
 import { evaluationScope } from '../../evaluator-plugin/accounting.mjs';
+import { scoringProtocol } from '../../evaluator-plugin/benchmark.mjs';
 import { readReviewInput } from '../../evaluator-plugin/review-input.mjs';
 import { reviewProtocol } from '../../review-layout.mjs';
 import {
@@ -14,6 +14,7 @@ import {
   sha256,
 } from '../../evaluator-plugin/replay.mjs';
 import { recordResult } from './measurement.mjs';
+import { describeCase, runCases } from './case-cache.mjs';
 
 const patchPath = fileURLToPath(
   new URL('../../evaluator-plugin/patch.yaml', import.meta.url),
@@ -34,6 +35,7 @@ async function identity() {
   const sources = [
     './index.mjs',
     './measurement.mjs',
+    './case-cache.mjs',
     '../../codex.mjs',
     '../../workspace-files.mjs',
     '../../review-layout.mjs',
@@ -45,38 +47,12 @@ async function identity() {
     '../../evaluator-plugin/solver.mjs',
     '../../evaluator-plugin/benchmark.mjs',
     '../../../package.json',
+    '../../../pnpm-lock.yaml',
   ];
   const content = await Promise.all(
     sources.map((s) => readFile(new URL(s, import.meta.url))),
   );
   return sha256(JSON.stringify(content.map(sha256)));
-}
-
-function completed(result, ids) {
-  const { snapshot, runId } = result;
-  if (
-    result.kind !== 'local' ||
-    result.exitCode !== 0 ||
-    snapshot?.run.status !== 'completed'
-  )
-    throw Error('SDK evaluation did not complete successfully');
-  const records = snapshot.records;
-  if (
-    records.length !== ids.length ||
-    !ids.every((id) => records.some((r) => r.key.taskId === id)) ||
-    records.some(
-      (r) =>
-        r.key.runId !== runId ||
-        r.executionStatus !== 'completed' ||
-        r.scoreStatus !== 'valid' ||
-        r.cleanupStatus !== 'cleaned' ||
-        !r.verdict,
-    )
-  )
-    throw Error(
-      'SDK did not return one valid and cleaned replay per selected PR',
-    );
-  return { records, runId };
 }
 
 async function executeSdk(config, ctx, ids, skillDirectory) {
@@ -122,7 +98,7 @@ async function executeSdk(config, ctx, ids, skillDirectory) {
   await writeFile(configPath, JSON.stringify(sdkConfig), { mode: 0o600 });
   await writeFile(networkConfigPath, '{}\n');
   await ctx.charge('evaluationRuns', 1);
-  const result = await evaluationScope.run(ctx, () =>
+  return evaluationScope.run(ctx, () =>
     new Evaluator().run({
       configPath,
       patchPath,
@@ -131,7 +107,6 @@ async function executeSdk(config, ctx, ids, skillDirectory) {
       signal: ctx.signal,
     }),
   );
-  return completed(result, ids);
 }
 
 async function create(config) {
@@ -150,14 +125,16 @@ async function create(config) {
         );
       const review = await readReviewInput(config);
       const useSkill = review.protocol === reviewProtocol;
-      const conditions = {
-        cohortDigest: cohort.digest,
-        reviewProtocol: review.protocol,
-        ...(useSkill ? {reviewContextDigest: sha256(review.raw)} : {promptDigest: sha256(review.raw)}),
+      const execution = {
+        scoringProtocol,
         model: defaultModel,
         effort: defaultEffort,
         temperature: 'native-cli-default',
         implementationDigest: await identity(),
+      };
+      const conditions = {
+        ...execution, cohortDigest: cohort.digest, reviewProtocol: review.protocol,
+        ...(useSkill ? {reviewContextDigest: sha256(review.raw)} : {promptDigest: sha256(review.raw)}),
       };
       const comparisonKey = sha256(JSON.stringify(conditions));
       return ctx.withInstance(
@@ -165,53 +142,22 @@ async function create(config) {
         'pr-review-skill',
         async (instance) => {
           const skill = await readSkill(instance.directory);
-          const key = sha256(JSON.stringify([comparisonKey, skill.digest]));
-          const file =
-            config.cacheDirectory && join(config.cacheDirectory, key + '.json');
-          let data,
-            hit = false;
-          if (file) {
-            try {
-              const cached = JSON.parse(await readFile(file, 'utf8'));
-              if (
-                cached.key !== key ||
-                !Array.isArray(cached.data?.records) ||
-                cached.data.records.length !== 3
-              )
-                throw Error('Invalid cached replay result');
-              data = cached.data;
-              hit = true;
-            } catch (error) {
-              if (error.code !== 'ENOENT') throw error;
-            }
-          }
-          if (!hit) {
+          const requests = await Promise.all(cohort.cases.map(item =>
+            describeCase(config.repositoryPath, item, review, skill, execution, ctx.signal)));
+          const data = await runCases(requests, config.cacheDirectory, async missingIds => {
             // Freeze inputs under this private call directory before the SDK initializes.
             await mkdir(ctx.directory, { recursive: true });
             const manifestPath = join(ctx.directory, 'held-out.json');
             const frozen = join(ctx.directory, useSkill ? 'review-context.json' : 'review-prompt.md');
             await writeFile(manifestPath, cohort.raw, { mode: 0o600 });
             await writeFile(frozen, review.raw, { mode: 0o600 });
-            data = await executeSdk(
+            return executeSdk(
               { ...config, manifestPath, [useSkill ? 'reviewContextPath' : 'systemPromptPath']: frozen },
               ctx,
-              taskIds,
+              missingIds,
               instance.directory,
             );
-            if (file) {
-              await mkdir(dirname(file), { recursive: true });
-              const temp = file + '.' + randomUUID() + '.tmp';
-              try {
-                await writeFile(temp, JSON.stringify({ key, data }), {
-                  flag: 'wx',
-                  mode: 0o600,
-                });
-                await rename(temp, file);
-              } finally {
-                await rm(temp, { force: true });
-              }
-            }
-          }
+          });
           return recordResult(
             ctx,
             candidateRef,
@@ -219,7 +165,6 @@ async function create(config) {
             conditions,
             comparisonKey,
             data,
-            hit,
             skill,
           );
         },

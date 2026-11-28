@@ -8,7 +8,7 @@ import { agentbenchContract, agentContract, createRuntime, metricSelectorContrac
 import { parse, stringify } from 'yaml';
 import { applicationDefinition, validateSkill } from '../src/arsi-plugin/application-skill/index.mjs';
 import { analyzerDefinition } from '../src/arsi-plugin/analyzer-cc-memory/index.mjs';
-import { gate } from '../src/arsi-plugin/selector-non-regression/index.mjs';
+import { gate, selectorDefinition } from '../src/arsi-plugin/selector-non-regression/index.mjs';
 
 const index = '---\nname: team-pr-review\ndescription: Review diffs.\n---\n\n# Team review\n';
 const tree = (files) => ({ kind: 'file-tree', files: Object.entries(files).map(([path, content]) => ({ path, mode: 0o644, base64: Buffer.from(content).toString('base64') })) });
@@ -67,13 +67,48 @@ test('canonical initialization and commits preserve the trusted review protocol 
 });
 
 test('recall and noise gate independently, including equal-quality skill growth', () => {
-  const baseline = { recall: 0.5, noise: 1, bytes: 100 };
+  const baseline = { recall: 0.5, noise: 1, bytes: 100, maxFindingsPerPr: 6 };
   const accepts = (changes) => gate(baseline, { ...baseline, ...changes }, 0).accepted;
   assert.equal(accepts({ noise: 0, recall: 0.49 }), false);
   assert.equal(accepts({ noise: 2, recall: 1 }), false);
   assert.equal(accepts({ bytes: 101 }), true);
+  assert.equal(accepts({ maxFindingsPerPr: 7, noise: 0, recall: 1 }), false);
+  assert.equal(gate({...baseline,maxFindingsPerPr:8},baseline,0).accepted,true);
+  assert.equal(gate(baseline,{...baseline,maxFindingsPerPr:7},1).accepted,false);
   assert.equal(accepts({ bytes: 99 }), true);
   assert.equal(accepts({ recall: 0.6, bytes: 200 }), true);
+});
+
+test('the selector rejects over-limit candidates and supplies aggregate rule counts without held-out text',async()=>{
+  const measure=(candidateRef,peak)=>({
+    candidateRef, experimentId:'experiment', coverage:'complete', status:'succeeded', comparisonKey:'same',
+    metrics:Object.fromEntries(Object.entries({recall:1,noise:0,bytes:220,maxFindingsPerPr:peak}).map(([key,value])=>
+      [key,{status:'available',definitionRef:key,value:{kind:'scalar',value}}])),
+    extensions:[{schemaId:'cc-memory.finding-summary/v2',artifactRef:'summary'}],
+  });
+  const incumbent=measure('a',3),candidate=measure('b',9);
+  const summary={limit:6,maxFindingsPerPr:9,overLimitPrCount:2,perPr:[
+    {prId:'HIDDEN-PR-1',findingCount:9,ruleCounts:[{ruleId:'check-one',count:4},{ruleId:'',count:5}],unmatched:[{summary:'HIDDEN-TEXT'}]},
+    {prId:'HIDDEN-PR-2',findingCount:7,ruleCounts:[{ruleId:'check-two',count:7}],unmatched:[]},
+    {prId:'HIDDEN-PR-3',findingCount:1,ruleCounts:[{ruleId:'ignore-passing-row',count:1}],unmatched:[]},
+  ]};
+  const context={experimentId:'experiment',readMeasurement:async ref=>ref==='before'?incumbent:candidate,
+    artifacts:{readJson:async ref=>{assert.equal(ref,'summary');return summary;}}};
+  const selector=await selectorDefinition.create({epsilon:1},{artifacts:{putJson:async()=> 'decision'}});
+  const select=()=>selector.execute({incumbentMeasurementRef:'before',candidateMeasurementRef:'after'},context);
+  const rejected=await select();
+  assert.equal(rejected.candidateFeasible,false);
+  assert.equal(rejected.accepted,false);
+  assert.equal(rejected.selectedCandidateRef,'a');
+  for(const expected of ['Over-limit replay PRs: 2','9 (fixed limit 6)','check-one (4)','check-two (7)','(general review) (5)'])
+    assert.ok(rejected.reason.includes(expected));
+  assert.doesNotMatch(rejected.reason,/HIDDEN|ignore-passing-row/);
+  candidate.metrics.maxFindingsPerPr.value.value=6;
+  assert.equal((await select()).accepted,true);
+  candidate.metrics.noise.definitionRef='legacy-noise';
+  await assert.rejects(select(),/Incomparable metric definitions/);
+  delete candidate.metrics.maxFindingsPerPr;
+  await assert.rejects(select(),/Missing scalar maxFindingsPerPr/);
 });
 
 test('native Policy repairs a rejected candidate with rule-only feedback and stops on promotion', async (t) => {

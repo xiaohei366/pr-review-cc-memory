@@ -21,6 +21,8 @@ import { collectionRoles, loadRoles, reserve, saveRoles } from './pr-roles.mjs';
 import { reviewBaseline } from './review-baseline.mjs';
 import { nativeTopics, reviewProtocol, skillRoot } from '../src/review-layout.mjs';
 import { validateReplayCases } from '../src/evaluator-plugin/replay.mjs';
+import { scoringProtocol } from '../src/evaluator-plugin/benchmark.mjs';
+import { findingSummary, unmatchedSection } from './finding-report.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = join(project, 'node_modules/arsi/dist/src/entries/cli/main.js');
@@ -170,7 +172,7 @@ async function main() {
     metadata = await json(join(input, 'collection.json'));
   validateReplayCases(held.cases, o['require-confirmed']);
   let id =
-    o.id ?? 'cc-memory-' + digest([reviewProtocol, o.target, shards, held]).slice(0, 16);
+    o.id ?? 'cc-memory-' + digest([reviewProtocol, scoringProtocol, o.target, shards, held]).slice(0, 16);
   if (!o.id) {
     const original = id;
     let attempt = 1;
@@ -191,7 +193,9 @@ async function main() {
   const inputDigest = digest([o.target, shards, held]);
   if (o.publish && plan && plan.reviewProtocol !== reviewProtocol)
     throw Error('Publishing requires a run measured with the target review Skill. Use a new experiment ID.');
-  if (previousPlan && (previousPlan.inputDigest !== inputDigest || previousPlan.reviewProtocol !== reviewProtocol ||
+  if (o.publish && plan && plan.scoringProtocol !== scoringProtocol)
+    throw Error('Publishing requires the current objective noise rubric and finding limit. Use a new experiment ID.');
+  if (previousPlan && (previousPlan.inputDigest !== inputDigest || previousPlan.reviewProtocol !== reviewProtocol || previousPlan.scoringProtocol !== scoringProtocol ||
       previousPlan.trustedSha !== (plan?.trustedSha ?? source.trustedSha) || previousPlan.parent !== (plan?.parent ?? source.parent)))
     throw Error('Controlled repeat requires the original learning inputs, cohort, trusted protocol and incumbent.');
   if (plan && plan.inputDigest !== inputDigest)
@@ -240,6 +244,7 @@ async function main() {
     await writeFile(recipePath, stringify(recipe));
     await atomicJson(planPath, {
       reviewProtocol,
+      scoringProtocol,
       trustedSha: source.trustedSha,
       parent: source.parent,
       oldBranch: source.oldBranch,
@@ -302,6 +307,8 @@ async function main() {
     result.artifactRef = fact.artifactRef;
     const tree = await runtime.manager.artifacts.readJson(fact.artifactRef);
     if (tree.kind !== 'file-tree') throw Error('Invalid candidate snapshot');
+    const selectedFindings = await findingSummary(out.measurementRef, runtime.manager);
+    if (selectedFindings) result.unmatchedCount = selectedFindings.unmatchedCount;
     if (maintainerRestorations.length) {
       const routes = !plan || plan.reviewProtocol === reviewProtocol
         ? (await json(join(dir, 'review-context.json'))).routes : undefined;
@@ -311,6 +318,9 @@ async function main() {
     if ((out.accepted || out.organizerStatus === 'no-change') && result.restorations?.some(r => !r.contentRetained || !r.routesRetained))
       throw Error('Selected skill did not satisfy the explicit maintainer restoration. Inspect result.json before publication.');
     if (out.accepted && o.publish) {
+      if (!selectedFindings || selectedFindings.overLimitPrCount !== 0 ||
+          result.selected.maxFindingsPerPr !== selectedFindings.maxFindingsPerPr)
+        throw Error('Publication requires a feasible measurement under the objective noise rubric.');
       const previously = await optional(join(dir, 'publication.json'));
       if (previously) result.publication = previously;
       else {
@@ -344,6 +354,8 @@ async function main() {
               .join(', ') +
             '.',
           'Replay PRs: ' + result.cases.join(', ') + '.',
+          '',
+          unmatchedSection(selectedFindings, (frozenCollection ?? metadata).repository),
         ].join('\n');
         result.publication = await publishSkill(
           source,

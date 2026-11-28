@@ -3,6 +3,7 @@ import { resolve, join, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createRuntime } from 'arsi';
 import { skillPath, atomicJson } from './hub-git.mjs';
+import { redact } from '../src/ingest/common.mjs';
 
 const { values } = parseArgs({
   options: { id: { type: 'string' }, out: { type: 'string' } },
@@ -27,15 +28,16 @@ try {
     const cohort = [];
     for (const item of items.items) {
       const record = await artifacts.readJson(item.details.artifactRef);
-      const { hits, confirmed, noise, duplicates, unacted, unsupported } = record.verdict.details;
-      const { headSha, mounted, citedRuleIds, workspaceCalls } = record.solve.observations;
+      const { hits, confirmed, noise, duplicates, unacted, unsupported, findingCount, unmatched } = record.verdict.details;
+      const { headSha, mounted, loaded, trustedGuides, citedRuleIds, workspaceCalls } = record.solve.observations;
       const toolCounts = {};
       for (const call of workspaceCalls ?? []) {
         if (call.ok && ['list_files', 'read_file', 'search_text'].includes(call.tool))
           toolCounts[call.tool] = (toolCounts[call.tool] ?? 0) + 1;
       }
       cohort.push({ pr: item.id, hits, confirmed, noise, duplicates, unacted, unsupported,
-        headSha, mounted, citedRuleIds, successfulWorkspaceToolCalls: workspaceCalls && toolCounts });
+        findingCount, unmatched: unmatched?.map(({file,line,summary}) => ({file:redact(file),line,summary:redact(summary)})),
+        headSha, mounted, loaded, trustedGuides, citedRuleIds, successfulWorkspaceToolCalls: workspaceCalls && toolCounts });
     }
     const attribution = m.extensions?.find(e => e.schemaId === 'cc-memory.rule-attribution/v1');
     measurements.push({
