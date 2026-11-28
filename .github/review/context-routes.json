@@ -1,0 +1,7 @@
+[
+  {
+    "paths": ["src/runtime/", "src/contracts/models/"],
+    "documents": [],
+    "topics": ["evidence"]
+  }
+]

@@ -16,6 +16,7 @@
   "dependencies": {
     "arsi": "git+https://github.com/ARSI-LAB/ARSI.git#471faa3004572edfa35a12cadba20e2a9d6cf196",
     "arsi-evaluator": "git+https://github.com/ARSI-LAB/ARSI-Evaluator.git#0.0.6",
+    "prettier": "3.6.2",
     "yaml": "2.9.1"
   }
 }

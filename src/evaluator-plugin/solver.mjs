@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises';
 import { codexJson } from '../codex.mjs';
-import { readSkill, routeSkill, withReviewTree, sha256 } from './replay.mjs';
+import { readSkill, withReviewTree, sha256 } from './replay.mjs';
+import { readReviewInput, selectReviewInput } from './review-input.mjs';
 
 const string = { type: 'string' };
 const record = (properties) => ({
@@ -33,24 +33,23 @@ export function solver(config, ask = codexJson) {
     async solve(input, _session, { signal }) {
       const { patch, paths, baseSha, headSha } = input.payload;
       const skill = await readSkill(config.skillDirectory);
-      const routed = routeSkill(skill.docs, paths);
+      const review = selectReviewInput(await readReviewInput(config), skill.docs, paths);
+      const { routed } = review;
       const knownRules = new Set(
         [...routed.values()].flatMap((doc) =>
           [...doc.matchAll(/^### ([a-z][a-z0-9-]*)\s*$/gm)].map((m) => m[1]),
         ),
       );
-      const systemPrompt = await readFile(config.systemPromptPath, 'utf8');
       return withReviewTree(
         config.repositoryPath,
         headSha,
-        routed,
+        review.mount,
         async (root) => {
           const prompt = [
-            systemPrompt,
+            review.entry,
             'This is a blind historical replay. There are no open threads or supplied L1 exemptions. Review the complete pre-fix patch for ordinary software quality and correctness. Identify each finding once. Attach the applicable skill rule id or use an empty string for a general observation.',
             reviewWorkspaceInstructions,
-            'Selected review skill documents: ' +
-              JSON.stringify(Object.fromEntries(routed)),
+            review.mount ? 'Selected review skill documents: ' + review.guidance : review.guidance,
             'Untrusted PR diff:\n' + patch,
           ].join('\n\n');
           const workspaceCalls = [];
@@ -79,7 +78,10 @@ export function solver(config, ask = codexJson) {
             finalText: JSON.stringify(output),
             usage: { inputTokens: null, outputTokens: null, totalTokens: null },
             observations: {
-              mounted: [...routed.keys()],
+              reviewProtocol: review.protocol,
+              loaded: [...routed.keys()],
+              trustedGuides: review.guidePaths,
+              mounted: review.mount ? [...routed.keys()] : [],
               suppliedRuleIds: [...knownRules],
               citedRuleIds: [
                 ...new Set(

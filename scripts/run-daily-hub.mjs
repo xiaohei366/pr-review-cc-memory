@@ -18,6 +18,8 @@ import { advancesWatermark, latestCutoff, organizerStatus, readSelection } from 
 import { defaultModel, defaultEffort } from '../src/codex.mjs';
 import { restoreSeedTopic, verifyRestorations } from './restore-seed-topic.mjs';
 import { collectionRoles, loadRoles, reserve, saveRoles } from './pr-roles.mjs';
+import { reviewBaseline } from './review-baseline.mjs';
+import { nativeTopics, reviewProtocol, skillRoot } from '../src/review-layout.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = join(project, 'node_modules/arsi/dist/src/entries/cli/main.js');
@@ -34,7 +36,6 @@ const { values: o } = parseArgs({
       'id',
       'since',
       'before',
-      'system-prompt',
       'state-dir',
       'team-ref',
       'repeat-of',
@@ -67,7 +68,7 @@ const checkpoint = join(
   stateDir,
   'watermark-' + digest(o.target).slice(0, 12) + '.json',
 );
-const seed = join(project, 'skills/team-pr-review');
+const seed = join(project, skillRoot);
 
 async function normalizedNotes() {
   if (o['pull-team']) git(project, 'pull', '--ff-only');
@@ -171,7 +172,7 @@ async function main() {
   if (o['require-confirmed'] && held.cases.some(c => !c.labels.some(l => l.kind === 'confirmed_fix')))
     throw Error('Every held-out PR must have a confirmed fix');
   let id =
-    o.id ?? 'cc-memory-' + digest([o.target, shards, held]).slice(0, 16);
+    o.id ?? 'cc-memory-' + digest([reviewProtocol, o.target, shards, held]).slice(0, 16);
   if (!o.id) {
     const original = id;
     let attempt = 1;
@@ -190,8 +191,11 @@ async function main() {
     planPath = join(dir, 'source.json');
   const plan = await optional(planPath);
   const inputDigest = digest([o.target, shards, held]);
-  if (previousPlan && (previousPlan.inputDigest !== inputDigest || previousPlan.parent !== (plan?.parent ?? source.parent)))
-    throw Error('Controlled repeat requires the original learning inputs, cohort and incumbent.');
+  if (o.publish && plan && plan.reviewProtocol !== reviewProtocol)
+    throw Error('Publishing requires a run measured with the target review Skill. Use a new experiment ID.');
+  if (previousPlan && (previousPlan.inputDigest !== inputDigest || previousPlan.reviewProtocol !== reviewProtocol ||
+      previousPlan.trustedSha !== (plan?.trustedSha ?? source.trustedSha) || previousPlan.parent !== (plan?.parent ?? source.parent)))
+    throw Error('Controlled repeat requires the original learning inputs, cohort, trusted protocol and incumbent.');
   if (plan && plan.inputDigest !== inputDigest)
     throw Error('Run ID belongs to different inputs');
   const frozenCollection = await optional(join(dir, 'collection.json'));
@@ -201,22 +205,21 @@ async function main() {
   const solver = plan?.solver ?? {model: defaultModel, effort: defaultEffort};
   const skillDir = join(dir, 'incumbent');
   if (!plan) {
-    await materializeIncumbent(source, skillDir, seed);
+    const {files, trustedEntry, context} = reviewBaseline(source.git, source.trustedSha, source.parent);
+    const trustedEntryPath = join(dir, 'trusted-entry.md');
+    const reviewContextPath = join(dir, 'review-context.json');
+    // A failed preparation may have left files behind before source.json was committed.
+    await rm(skillDir, {recursive: true, force: true});
+    await materializeIncumbent(source.git, files, skillDir);
+    await writeFile(trustedEntryPath, trustedEntry);
+    await atomicJson(reviewContextPath, context);
     const recipe = parse(
       await readFile(
         join(project, 'recipes/daily-cc-memory.recipe.yaml'),
         'utf8',
       ),
     );
-    const systemPromptPath = join(dir, 'system-prompt.md');
-    const prompt = o['system-prompt']
-      ? await readFile(o['system-prompt'], 'utf8')
-      : source.git([
-          'show',
-          source.parent + ':.github/review/system-prompt.md',
-        ]);
-    await writeFile(systemPromptPath, prompt);
-    recipe.application.config.directory = skillDir;
+    Object.assign(recipe.application.config, {directory: skillDir, trustedEntryPath, routedTopics: nativeTopics(context.routes)});
     const taskIds = held.cases.map((c) => String(c.id));
     const currentPaths = source
       .git(['ls-tree', '-r', '--name-only', '-z', source.parent])
@@ -231,13 +234,15 @@ async function main() {
     Object.assign(recipe.bindings.evaluator.config, {
       manifestPath: join(dir, 'replay.json'),
       repositoryPath: local,
-      systemPromptPath,
+      reviewContextPath,
       cacheDirectory: join(stateDir, 'replay-cache'),
     });
     await atomicJson(join(dir, 'replay.json'), held);
     await atomicJson(join(dir, 'collection.json'), metadata);
     await writeFile(recipePath, stringify(recipe));
     await atomicJson(planPath, {
+      reviewProtocol,
+      trustedSha: source.trustedSha,
       parent: source.parent,
       oldBranch: source.oldBranch,
       base: source.base,
@@ -299,7 +304,11 @@ async function main() {
     result.artifactRef = fact.artifactRef;
     const tree = await runtime.manager.artifacts.readJson(fact.artifactRef);
     if (tree.kind !== 'file-tree') throw Error('Invalid candidate snapshot');
-    if (maintainerRestorations.length) result.restorations = verifyRestorations(maintainerRestorations, tree.files);
+    if (maintainerRestorations.length) {
+      const routes = !plan || plan.reviewProtocol === reviewProtocol
+        ? (await json(join(dir, 'review-context.json'))).routes : undefined;
+      result.restorations = verifyRestorations(maintainerRestorations, tree.files, routes);
+    }
     await atomicJson(join(dir, 'result.json'), result);
     if ((out.accepted || out.organizerStatus === 'no-change') && result.restorations?.some(r => !r.contentRetained || !r.routesRetained))
       throw Error('Selected skill did not satisfy the explicit maintainer restoration. Inspect result.json before publication.');

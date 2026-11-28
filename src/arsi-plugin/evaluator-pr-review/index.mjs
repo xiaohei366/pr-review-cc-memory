@@ -6,6 +6,8 @@ import { agentbenchContract } from 'arsi';
 import { Evaluator } from 'arsi-evaluator';
 import { defaultModel, defaultEffort } from '../../codex.mjs';
 import { evaluationScope } from '../../evaluator-plugin/accounting.mjs';
+import { readReviewInput } from '../../evaluator-plugin/review-input.mjs';
+import { reviewProtocol } from '../../review-layout.mjs';
 import {
   loadCases,
   readSkill,
@@ -17,14 +19,15 @@ const patchPath = fileURLToPath(
   new URL('../../evaluator-plugin/patch.yaml', import.meta.url),
 );
 const properties = Object.fromEntries(
-  ['manifestPath', 'repositoryPath', 'systemPromptPath', 'cacheDirectory'].map(
+  ['manifestPath', 'repositoryPath', 'reviewContextPath', 'systemPromptPath', 'cacheDirectory'].map(
     (k) => [k, { type: 'string', minLength: 1 }],
   ),
 );
 const configSchema = {
   type: 'object',
   properties,
-  required: ['manifestPath', 'repositoryPath', 'systemPromptPath'],
+  required: ['manifestPath', 'repositoryPath'],
+  oneOf: [{required:['reviewContextPath']}, {required:['systemPromptPath']}],
   additionalProperties: false,
 };
 async function identity() {
@@ -33,10 +36,12 @@ async function identity() {
     './measurement.mjs',
     '../../codex.mjs',
     '../../workspace-files.mjs',
+    '../../review-layout.mjs',
     '../../evaluator-plugin/index.mjs',
     '../../evaluator-plugin/patch.yaml',
     '../../evaluator-plugin/accounting.mjs',
     '../../evaluator-plugin/replay.mjs',
+    '../../evaluator-plugin/review-input.mjs',
     '../../evaluator-plugin/solver.mjs',
     '../../evaluator-plugin/benchmark.mjs',
     '../../../package.json',
@@ -99,6 +104,7 @@ async function executeSdk(config, ctx, ids, skillDirectory) {
         config: {
           chargeTracked: true,
           repositoryPath: config.repositoryPath,
+          reviewContextPath: config.reviewContextPath,
           systemPromptPath: config.systemPromptPath,
           skillDirectory,
         },
@@ -142,10 +148,12 @@ async function create(config) {
         throw Error(
           'Exactly the three configured replay PRs must be evaluated',
         );
-      const prompt = await readFile(config.systemPromptPath);
+      const review = await readReviewInput(config);
+      const useSkill = review.protocol === reviewProtocol;
       const conditions = {
         cohortDigest: cohort.digest,
-        promptDigest: sha256(prompt),
+        reviewProtocol: review.protocol,
+        ...(useSkill ? {reviewContextDigest: sha256(review.raw)} : {promptDigest: sha256(review.raw)}),
         model: defaultModel,
         effort: defaultEffort,
         temperature: 'native-cli-default',
@@ -181,11 +189,11 @@ async function create(config) {
             // Freeze inputs under this private call directory before the SDK initializes.
             await mkdir(ctx.directory, { recursive: true });
             const manifestPath = join(ctx.directory, 'held-out.json');
-            const systemPromptPath = join(ctx.directory, 'review-prompt.md');
+            const frozen = join(ctx.directory, useSkill ? 'review-context.json' : 'review-prompt.md');
             await writeFile(manifestPath, cohort.raw, { mode: 0o600 });
-            await writeFile(systemPromptPath, prompt, { mode: 0o600 });
+            await writeFile(frozen, review.raw, { mode: 0o600 });
             data = await executeSdk(
-              { ...config, manifestPath, systemPromptPath },
+              { ...config, manifestPath, [useSkill ? 'reviewContextPath' : 'systemPromptPath']: frozen },
               ctx,
               taskIds,
               instance.directory,

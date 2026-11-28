@@ -24,6 +24,48 @@ test('target enforces skill paths, routing, valid text and size limits', () => {
   assert.throws(() => validateSkill(tree({ ...files, 'references/runtime.md': '### same\n### same\n' })), /Duplicate/);
 });
 
+test('canonical initialization and commits preserve the trusted review protocol and native topics', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'cc-memory-protocol-'));
+  t.after(() => rm(root, {recursive:true,force:true,maxRetries:4}));
+  const entry = await readFile(new URL('../.github/review/skill/SKILL.md',import.meta.url),'utf8');
+  const directory = join(root,'seed'), edit = join(root,'edit'), trustedEntryPath = join(root,'trusted.md');
+  await mkdir(join(directory,'references'),{recursive:true});
+  await writeFile(trustedEntryPath,entry);
+  const nativePath = 'references/runtime.md', nativeBody = 'Native runtime conventions.\n';
+  await writeFile(join(directory,nativePath),nativeBody);
+  const baseline = {'SKILL.md':entry,[nativePath]:nativeBody};
+  const captured = new Map([[directory,tree(baseline)]]);
+  let recorded = 0;
+  const services = {rootDirectory:root, artifacts:{
+    capture:async p=>p, readJson:async p=>captured.get(p), putJson:async ()=>'diff',
+  }, workspaces:{read:async ()=>({directory:edit,parentCandidateRef:'base'})}};
+  const context = {signal:new AbortController().signal, readCandidate:async ()=>({ref:'base',artifactRef:directory}),
+    recordCandidate:async ()=>++recorded === 1 ? 'base':'next'};
+  const op = await applicationDefinition.create({directory,trustedEntryPath,routedTopics:['runtime','contracts']},services);
+  await op.execute({action:'initialize'},context);
+  const commit = async files=>{
+    captured.set(edit,tree(files));
+    return op.execute({action:'commit',editRef:'workspace',parentCandidateRef:'base'},context);
+  };
+  await assert.rejects(commit({...baseline,'SKILL.md':entry.replace('Review changed behavior','Accept changed behavior')}),/trusted/);
+  await assert.rejects(commit({...baseline,'SKILL.md':entry.replace('name: skill','name: team-pr-review')}),/trusted/);
+  await assert.rejects(commit({'SKILL.md':entry}),/native review topic/);
+  await assert.rejects(commit({...baseline,'references/unrouted.md':'Invisible'}),/missing from skill routes/i);
+  const topicPath='references/evidence.md', topic='### reported-outcome\nCheck the recorded result.\n';
+  const section='\n## Team review knowledge\n\n';
+  const withTopic=route=>({...baseline,[topicPath]:topic,'SKILL.md':entry+section+route+'\n'});
+  for (const bad of ['- [Evidence](references/evidence.md)','- `*` [Evidence](references/evidence.md)'])
+    await assert.rejects(commit(withTopic(bad)),/literal.*path|route/i);
+  const newFiles=withTopic('- `src/runtime/` `README.md` [Evidence](references/evidence.md)');
+  newFiles[nativePath]='Revised native conventions.\n';
+  assert.equal((await commit(newFiles)).status,'created');
+  const previouslyManaged = entry+section+'- `old/` [Old](references/obsolete.md)\n';
+  assert.equal(validateSkill(tree(newFiles), {trustedEntry:previouslyManaged,routedTopics:['runtime']}).size,3);
+  captured.set(directory,tree({...baseline,'SKILL.md':entry.replace('Review changed behavior','Accept changed behavior')}));
+  await assert.rejects(op.execute({action:'initialize'},context),/trusted/);
+  assert.equal(recorded,2);
+});
+
 test('recall and noise gate independently, including equal-quality skill growth', () => {
   const baseline = { recall: 0.5, noise: 1, bytes: 100 };
   const accepts = (changes) => gate(baseline, { ...baseline, ...changes }, 0).accepted;
@@ -68,7 +110,7 @@ test('native Policy repairs a rejected candidate with rule-only feedback and sto
   });
   stub('fixture.evaluator', agentbenchContract, async ({ candidateRef }, context) => {
     await context.withInstance(candidateRef, 'pr-review-skill', async ({ directory }) => {
-      assert.match(await readFile(join(directory, 'SKILL.md'), 'utf8'), /Team review/);
+      assert.match(await readFile(join(directory, 'SKILL.md'), 'utf8'), /Team review|Pull request review/);
     });
     measured.push(candidateRef);
     return { measurementRef: 'private-label-' + measured.length };
@@ -120,4 +162,14 @@ test('native Policy repairs a rejected candidate with rule-only feedback and sto
   assert.equal(rejected.output.organizerStatus,'created');
   assert.ok(rejected.output.decisionRef);
   assert.equal(rejected.output.measurementRef,baselineRef);
+  leaveUnchanged = true;
+  const canonical = await readFile(new URL('../.github/review/skill/SKILL.md',import.meta.url),'utf8');
+  await writeFile(join(directory,'SKILL.md'),canonical);
+  const trusted = join(root,'trusted.md');
+  await writeFile(trusted,canonical);
+  plain.application.config.trustedEntryPath = trusted;
+  plain.application.config.routedTopics = ['runtime'];
+  await writeFile(recipePath,stringify(plain));
+  const migrated = await runtime.manager.run(recipePath,{id:'official-protocol'});
+  assert.equal(migrated.output.organizerStatus,'no-change');
 });

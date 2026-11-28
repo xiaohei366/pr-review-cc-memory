@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Evaluator } from 'arsi-evaluator';
-import { anchored } from '../scripts/verify-published-skill.mjs';
+import { anchored, checkPreviousProbe, publishedReviewInput, readPublishedSkill, verifyFrozenInputs, verifyMeasuredInputs } from '../scripts/verify-published-skill.mjs';
 import { score } from '../src/evaluator-plugin/benchmark.mjs';
 import { aggregate } from '../src/arsi-plugin/evaluator-pr-review/measurement.mjs';
-import { git, routeSkill } from '../src/evaluator-plugin/replay.mjs';
+import { git, routeSkill, sha256 } from '../src/evaluator-plugin/replay.mjs';
+import { readReviewInput, selectReviewInput } from '../src/evaluator-plugin/review-input.mjs';
+import { effectiveRoutes, reviewProtocol, routesPath, skillRoot } from '../src/review-layout.mjs';
 
 test('noise counts unsupported, unacted and repeated findings independently of recall', () => {
   const labels = [
@@ -58,6 +60,139 @@ test('skill routing includes index and matched linked topics', () => {
   );
 });
 
+test('an archived proof retains its original overlay and a new run requires its frozen review context', async t => {
+  const run = await mkdtemp(join(tmpdir(), 'cc-review-archive-'));
+  t.after(() => rm(run, {recursive: true, force: true}));
+  const plan = join(run, 'source.json'), systemPromptPath = join(run, 'system-prompt.md');
+  const reviewContextPath = join(run, 'review-context.json');
+  await writeFile(plan, '{}');
+  await writeFile(systemPromptPath, 'ORIGINAL-ARCHIVED-BASE');
+  const docs = new Map([['SKILL.md', 'OLD-OVERLAY']]);
+  const historical = selectReviewInput(await publishedReviewInput(run), docs, []);
+  assert.equal(historical.entry, 'ORIGINAL-ARCHIVED-BASE');
+  assert.equal(historical.mount.get('SKILL.md'), 'OLD-OVERLAY');
+  await writeFile(plan, JSON.stringify({reviewProtocol}));
+  await assert.rejects(publishedReviewInput(run), /trustedSha/);
+  await writeFile(plan, JSON.stringify({reviewProtocol, trustedSha:'a'.repeat(40), parent:'b'.repeat(40), base:'master',
+    solver:{model:'fixture', effort:'high'}}));
+  await assert.rejects(publishedReviewInput(run), {code:'ENOENT'});
+  await writeFile(reviewContextPath, JSON.stringify({version:1, routes:[], documents:{'AGENTS.md':'trusted'}}));
+  await assert.rejects(publishedReviewInput(run), /Invalid frozen trusted review context/);
+  await writeFile(reviewContextPath, JSON.stringify({version:1, routes:[], incumbentIndex:'Frozen instructions', documents:{'AGENTS.md':'trusted'}}));
+  assert.equal((await publishedReviewInput(run)).protocol, reviewProtocol);
+  await writeFile(plan, '{}');
+  await assert.rejects(publishedReviewInput(run), /no protocol marker/);
+  await assert.rejects(readReviewInput({reviewContextPath, systemPromptPath}), /exactly one/);
+});
+
+test('publication proof reads the official skill tree and detects an unshipped learned route', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'cc-review-published-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  const repo = join(dir, 'repo');
+  await mkdir(join(repo, skillRoot, 'references'), {recursive:true});
+  await mkdir(join(repo, 'skills/team-pr-review'), {recursive:true});
+  await git(repo, ['init', '--template=']);
+  await git(repo, ['config', 'user.name', 'Fixture']);
+  await git(repo, ['config', 'user.email', 'fixture@example.invalid']);
+  const entry = 'Frozen instructions\n\n## Team review knowledge\n- `src/` [Rules](references/rules.md)\n';
+  const reference = '### check-rules\nUse the active contract.\n';
+  const expected = [{path:'SKILL.md',base64:Buffer.from(entry).toString('base64')},
+    {path:'references/rules.md',base64:Buffer.from(reference).toString('base64')}];
+  await writeFile(join(repo, skillRoot, 'SKILL.md'), entry);
+  await writeFile(join(repo, skillRoot, 'references/rules.md'), reference);
+  await writeFile(join(repo, skillRoot, 'README.md'), 'Unmanaged loader notes');
+  await writeFile(join(repo, 'skills/team-pr-review/SKILL.md'), 'Decoy from previous layout');
+  await writeFile(join(repo, routesPath), '[]');
+  await git(repo, ['add', '.']);
+  await git(repo, ['commit', '-qm', 'missing route']);
+  const input = {protocol:reviewProtocol, context:{routes:[], incumbentIndex:'Frozen instructions\n',
+    documents:{'AGENTS.md':'approved guidance'}}};
+  await assert.rejects(readPublishedSkill(repo, 'HEAD', join(dir, 'missing'), expected, input), /Published review routes differ/);
+  await writeFile(join(repo, routesPath), JSON.stringify(effectiveRoutes([], entry)));
+  await git(repo, ['commit', '-qam', 'publish route']);
+  const {candidate, routesDigest} = await readPublishedSkill(repo, 'HEAD', join(dir, 'valid'), expected, input);
+  const selected = selectReviewInput(input, candidate.docs, ['src/a.js']);
+  assert.equal(selected.entry, entry);
+  assert.match(selected.guidance, /Use the active contract/);
+  assert.match(routesDigest, /^[0-9a-f]{64}$/);
+  candidate.docs.set('SKILL.md', entry.replace('Frozen instructions', 'Unauthorized replacement'));
+  assert.throws(() => selectReviewInput(input, candidate.docs, ['src/a.js']), /changes the trusted review instructions/);
+});
+
+test('proof binds frozen guides to the trusted default commit and the control skill to its independent PR parent', async t => {
+  const repo = await mkdtemp(join(tmpdir(), 'cc-review-trust-'));
+  t.after(() => rm(repo, {recursive:true, force:true}));
+  await git(repo, ['init', '--template=']);
+  await git(repo, ['config', 'user.name', 'Fixture']);
+  await git(repo, ['config', 'user.email', 'fixture@example.invalid']);
+  await mkdir(join(repo, skillRoot, 'references'), {recursive:true});
+  const entry = 'Frozen core\n';
+  await writeFile(join(repo, skillRoot, 'SKILL.md'), entry);
+  await writeFile(join(repo, routesPath), '[]');
+  await writeFile(join(repo, 'AGENTS.md'), 'old guidance');
+  const commit = async (message) => {
+    await git(repo, ['add', '.']);
+    await git(repo, ['commit', '-qm', message]);
+    return (await git(repo, ['rev-parse','HEAD'])).trim();
+  };
+  const original = await commit('base');
+  await writeFile(join(repo, 'AGENTS.md'), 'trusted guidance');
+  const trustedSha = await commit('default advances before freeze');
+  await git(repo, ['checkout','--quiet','--detach',original]);
+  await writeFile(join(repo, skillRoot, 'references/topic.md'), 'incumbent topic');
+  const parent = await commit('automation incumbent');
+  await writeFile(join(repo, skillRoot, 'references/topic.md'), 'selected topic');
+  const head = await commit('publish selection');
+  const incumbent = {docs:new Map([['SKILL.md',entry],['references/topic.md','incumbent topic']])};
+  const review = {plan:{trustedSha,parent}, context:{version:1,routes:[],documents:{'AGENTS.md':'trusted guidance'},incumbentIndex:entry}};
+  verifyFrozenInputs(repo, head, review, incumbent);
+  assert.throws(() => verifyFrozenInputs(repo, head, {...review, plan:{trustedSha:original,parent}}, incumbent), /Frozen review context/);
+  const wrong = {docs: new Map(incumbent.docs)};
+  wrong.docs.set('references/topic.md','selected topic');
+  assert.throws(() => verifyFrozenInputs(repo, head, review, wrong), /Archived incumbent differs/);
+  assert.throws(() => verifyFrozenInputs(repo, head, {...review, plan:{trustedSha,parent:original}}, incumbent), /Published commit/);
+});
+
+test('document routes under the skill root use the candidate reference bytes and frozen unmanaged assets', () => {
+  const ref = skillRoot + '/references/rule.md', removed = skillRoot + '/references/retired.md';
+  const extra = skillRoot + '/notes/loader.md';
+  const docs = new Map([['SKILL.md','unique entry'],['references/rule.md','selected contents']]);
+  const route = {paths:['src/'], documents:[ref,removed,extra,skillRoot+'/SKILL.md'], topics:['rule','README']};
+  const input = {protocol:reviewProtocol, context:{incumbentIndex:'unique entry',routes:[route],documents:{
+    'AGENTS.md':'trusted', [extra]:'existing asset', [removed]:'retired guidance', [ref]:'before edit',
+    [skillRoot+'/SKILL.md']:'older core', [skillRoot+'/references/README.md']:'unmanaged topic',
+  }}};
+  const selected = selectReviewInput(input, docs, ['src/file.js']);
+  assert.equal(selected.guidance.split('selected contents').length,2);
+  assert.match(selected.guidance,/existing asset/);
+  assert.match(selected.guidance,/unmanaged topic/);
+  assert.doesNotMatch(selected.guidance,/retired guidance|before edit|older core|unique entry/);
+});
+
+test('an existing proof requires the same frozen comparison inputs and effective probe diff', () => {
+  const identity = {trustedSha:'default', parent:'parent', candidateArtifact:'skill', patchDigest:'patch',
+    reviewContextDigest:'context', routesDigest:'routes', model:'model', effort:'effort', reviewProtocol};
+  const previous = {...identity, confirmed:true, model:'model'};
+  checkPreviousProbe(previous, identity);
+  for (const changed of Object.keys(identity))
+    assert.throws(() => checkPreviousProbe(previous, {...identity,[changed]:'different'}), /another probe or review condition/);
+});
+
+test('the selected measurement independently pins proof inputs even when the Git revisions are valid', () => {
+  const raw = Buffer.from('frozen guidance');
+  const solver = { model:'fixture-model', effort:'high' };
+  const promotion = {conditions:{...solver,reviewProtocol,reviewContextDigest:sha256(raw),cohortDigest:'frozen-cases'},
+    baseline:{skillDigest:'original-control'}};
+  const review = {raw, plan:{solver}}, incumbent = {digest:'original-control'};
+  verifyMeasuredInputs(promotion, review, 'frozen-cases', incumbent);
+  for (const replacement of [
+    [{...review, raw:Buffer.from('other committed guidance')}, 'frozen-cases', incumbent],
+    [review, 'other valid cases', incumbent],
+    [review, 'frozen-cases', {digest:'different-control'}],
+    [{...review, plan:{solver:{...solver,effort:'low'}}}, 'frozen-cases', incumbent],
+  ]) assert.throws(() => verifyMeasuredInputs(promotion, ...replacement), /selected ARSI comparison/);
+});
+
 test('native Evaluator runs three blind pre-fix replays and a private judge using its Cordis patch', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'cc-memory-sdk-test-'));
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
@@ -101,9 +236,18 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
     await anchored(repo, probe, diff, { ...inspection, side: 'LEFT' }),
     false,
   );
-  await writeFile(join(skill, 'SKILL.md'), '### check-one\nCheck value.\n');
-  const systemPromptPath = join(dir, 'system.md');
-  await writeFile(systemPromptPath, 'Review changes.');
+  await writeFile(join(skill, 'SKILL.md'), 'OFFICIAL-REVIEW-CORE\n');
+  await mkdir(join(skill, 'references'));
+  await writeFile(join(skill, 'references', 'contracts.md'), '### check-one\nROUTED-CONTRACT-TOPIC\n');
+  await writeFile(join(skill, 'references', 'docs.md'), 'UNRELATED-DOCS-TOPIC\n');
+  const reviewContextPath = join(dir, 'review-context.json');
+  await writeFile(reviewContextPath, JSON.stringify({version:1, incumbentIndex:'OFFICIAL-REVIEW-CORE\n', documents:{
+    'AGENTS.md':'FROZEN-REPO-INSTRUCTIONS', 'docs/api.md':'FROZEN-API-GUIDE',
+    'docs/other.md':'UNRELATED-REPO-GUIDE',
+  }, routes:[
+    {paths:['src.js'], documents:['docs/api.md','docs/missing.md'], topics:['contracts','missing']},
+    {paths:['docs/'], documents:['docs/other.md'], topics:['docs']},
+  ]}));
   const cases = ['1', '2', '3'].map((id) => ({
     id,
     baseSha,
@@ -135,8 +279,10 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
     "ctx.evaluator.register('benchmark','replay-fixture',v=>v,c=>benchmark(c,async ({prompt,allowReadOnlyTools})=>{assert.ok(!allowReadOnlyTools);assert.ok(prompt.includes('private-truth'));return {decisions:[{index:0,classification:'matched',labelId:'private-truth',reason:'direct match'}]};}));",
     "ctx.evaluator.register('solver','skill-fixture',v=>v,c=>solver(c,async ({prompt,cwd,allowReadOnlyTools})=>{",
     "assert.equal(allowReadOnlyTools,true); assert.ok(!prompt.includes('private-truth')); assert.ok(prompt.includes('export const value = 0;'));",
+    "for(const text of ['OFFICIAL-REVIEW-CORE','ROUTED-CONTRACT-TOPIC','FROZEN-REPO-INSTRUCTIONS','FROZEN-API-GUIDE']) assert.equal(prompt.split(text).length,2);",
+    "for(const text of ['UNRELATED-REPO-GUIDE','UNRELATED-DOCS-TOPIC','docs/missing.md']) assert.ok(!prompt.includes(text));",
     "assert.equal((await readFile(join(cwd,'src.js'),'utf8')).trim(),'export const value = 0;');",
-    "await access(join(cwd,'caller.js')); for(const path of ['.git','.agents','.codex','later-fix.js']) await assert.rejects(access(join(cwd,path)));",
+    "await access(join(cwd,'caller.js')); for(const path of ['.git','.agents','.codex','later-fix.js','.cc-review-mounted-skill']) await assert.rejects(access(join(cwd,path)));",
     "return { findings:[{file:'src.js',line:1,severity:'Important',problem:'unexpected zero',evidence:'value changed to zero',ruleId:'check-one'}] };})); }",
   ].join('\n');
   await writeFile(join(dir, 'plugin.mjs'), moduleSource);
@@ -164,7 +310,7 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
           config: {
             skillDirectory: skill,
             repositoryPath: repo,
-            systemPromptPath,
+            reviewContextPath,
           },
         },
       },
@@ -196,6 +342,7 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
     result.snapshot.records.every(
       (r) =>
         r.solve.observations.suppliedRuleIds.includes('check-one') &&
+        r.solve.observations.reviewProtocol === reviewProtocol &&
         r.solve.observations.headSha === headSha &&
         r.cleanupStatus === 'cleaned',
     ),

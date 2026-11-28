@@ -17,6 +17,9 @@ importers:
       arsi-evaluator:
         specifier: git+https://github.com/ARSI-LAB/ARSI-Evaluator.git#0.0.6
         version: https://codeload.github.com/ARSI-LAB/ARSI-Evaluator/tar.gz/ed4515d6b8937effc6c1f5320aa2b61bc1337e92(@aws-sdk/credential-provider-node@3.972.99)(@smithy/signature-v4@5.7.5)(ws@8.23.0)(zod@4.6.7)
+      prettier:
+        specifier: 3.6.2
+        version: 3.6.2
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -1698,6 +1701,11 @@ packages:
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
     engines: {node: '>= 0.4'}
+
+  prettier@3.6.2:
+    resolution: {integrity: sha512-I7AIg5boAr5R0FFtJ6rCfD+LFsWHp81dolrFD8S79U9tb8Az2nGrJncnMSnys+bpQJfRUzqs9hnA81OAA3hCuQ==}
+    engines: {node: '>=14'}
+    hasBin: true
 
   process-nextick-args@2.0.1:
     resolution: {integrity: sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==}
@@ -4263,6 +4271,8 @@ snapshots:
   pkce-challenge@5.0.2: {}
 
   possible-typed-array-names@1.1.0: {}
+
+  prettier@3.6.2: {}
 
   process-nextick-args@2.0.1: {}
 

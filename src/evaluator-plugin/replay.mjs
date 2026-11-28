@@ -189,12 +189,14 @@ export async function withReviewTree(repo, headSha, docs, use, signal) {
     );
     await git(root, ['checkout', '--quiet', '--detach', headSha], signal);
     await stripInstructions(root);
-    const skillRoot = join(root, '.cc-review-mounted-skill');
-    await mkdir(skillRoot);
-    for (const [path, text] of docs) {
-      const dest = join(skillRoot, path);
-      await mkdir(dirname(dest), { recursive: true });
-      await writeFile(dest, text, { flag: 'wx', mode: 0o444 });
+    if (docs) {
+      const skillRoot = join(root, '.cc-review-mounted-skill');
+      await mkdir(skillRoot);
+      for (const [path, text] of docs) {
+        const dest = join(skillRoot, path);
+        await mkdir(dirname(dest), { recursive: true });
+        await writeFile(dest, text, { flag: 'wx', mode: 0o444 });
+      }
     }
     return await use(root);
   } finally {

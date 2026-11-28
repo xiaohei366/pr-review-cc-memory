@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import {reviewBaseline} from '../scripts/review-baseline.mjs';
+import {knowledgeHeading, nativeTopics, reviewProtocol, routesPath, skillRoot} from '../src/review-layout.mjs';
 import {
   command,
   materializeIncumbent,
@@ -73,166 +75,168 @@ test('watermark eligibility requires a successful completed comparison or a succ
 });
 
 test('explicit seed restoration verifies wording, original topic and effective route prefixes in the selected tree', async () => {
-  const request=await restoreSeedTopic(fileURLToPath(new URL('../skills/team-pr-review',import.meta.url)), 'evidence');
+  const request=await restoreSeedTopic(fileURLToPath(new URL('../.github/review/skill',import.meta.url)), 'evidence');
   assert.match(request.text,/^### reported-outcome$/m);
+  assert.deepEqual(request.prefixes, ['src/contracts/models/', 'src/runtime/']);
   const file=(path,text)=>({path,base64:Buffer.from(text).toString('base64')});
-  const candidate=(text,prefixes)=>[file(request.path,text),file('SKILL.md', prefixes.map(p=>'`'+p+'` [Evidence]('+request.path+')').join('\n'))];
-  assert.deepEqual(verifyRestorations([request],candidate(request.text,request.prefixes)),[{path:request.path,contentRetained:true,routesRetained:true}]);
-  assert.equal(verifyRestorations([request],candidate('### reported-outcome',request.prefixes))[0].contentRetained,false);
-  assert.equal(verifyRestorations([request],candidate(request.text,request.prefixes.slice(1)))[0].routesRetained,false);
+  const candidate=(index, text=request.text)=>[file(request.path,text),file('SKILL.md',index)];
+  const row=(paths)=>({paths,documents:[],topics:['evidence']});
+  const core=await readFile(new URL('../.github/review/skill/SKILL.md',import.meta.url),'utf8');
+  const routes=JSON.parse(await readFile(new URL('../.github/review/context-routes.json',import.meta.url),'utf8'));
+  const verify=(files,rows)=>verifyRestorations([request],files,rows)[0];
+  const retained={path:request.path,contentRetained:true,routesRetained:true};
+  assert.deepEqual(verify(candidate(core),routes),retained);
+  assert.equal(verify(candidate(core,'### reported-outcome'),routes).contentRetained,false);
+  assert.equal(verify(candidate(core),[row(['src/runtime/'])]).routesRetained,false);
+  const link='- `src/contracts/models/` [Evidence]('+request.path+')';
+  assert.deepEqual(verify(candidate(core+'\n'+knowledgeHeading+'\n\n'+link),[row(['src/runtime/'])]),retained);
+  assert.deepEqual(verify(candidate(core),[{paths:['src/'],topics:[],documents:[skillRoot+'/'+request.path]}]),retained);
+  assert.equal(verify(candidate(core),[{...row(request.prefixes),ccMemory:true}]).routesRetained,false);
+  const legacyIndex=request.prefixes.map(p=>'`'+p+'` [Evidence]('+request.path+')').join('\n');
+  assert.deepEqual(verify(candidate(legacyIndex)),retained);
+  assert.equal(verify(candidate(legacyIndex),[]).routesRetained,false);
 });
 
-test('skill publications preserve unrelated blobs and reuse the current PR head', async (t) => {
+async function reviewRepository(t) {
   const root = await mkdtemp(join(tmpdir(), 'cc-memory-publish-'));
-  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
-  const repo = join(root, 'target.git'),
-    work = join(root, 'work');
-  command('git', ['init', '--bare', '--quiet', repo]);
+  t.after(() => rm(root, {recursive: true, force: true, maxRetries: 4}));
+  const remote = join(root, 'fork.git'), work = join(root, 'work'), db = join(root, 'hub.git');
+  const fixtureEnv = {
+    ...process.env, GIT_AUTHOR_NAME: 'Fixture', GIT_COMMITTER_NAME: 'Fixture',
+    GIT_AUTHOR_EMAIL: 'fixture@example.invalid', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+  };
+  const run = (args, options = {}) => command('git', args, {...options, env: {...fixtureEnv, ...options.env}});
+  const local = (...args) => run(['-C', work, '-c', 'commit.gpgSign=false', ...args]);
+  const git = (args, options) => run(['--git-dir', db, ...args], options);
+  const published = (...args) => run(['--git-dir', remote, ...args]);
+  command('git', ['init', '--bare', '--quiet', remote]);
+  command('git', ['init', '--bare', '--quiet', db]);
   command('git', ['init', '--quiet', '-b', 'main', work]);
-  const git = (args, opts = {}) =>
-    command('git', ['--git-dir', repo, ...args], {
-      ...opts,
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: 'Fixture',
-        GIT_COMMITTER_NAME: 'Fixture',
-        GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
-        GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
-        ...opts.env,
-      },
-    });
-  await writeFile(join(work, 'README.md'), 'original\n');
-  command('git', ['-C', work, 'add', '.']);
-  command('git', [
-    '-C',
-    work,
-    '-c',
-    'user.name=Fixture',
-    '-c',
-    'user.email=fixture@example.invalid',
-    '-c',
-    'commit.gpgSign=false',
-    'commit',
-    '--quiet',
-    '-m',
-    'Seed',
-  ]);
-  command('git', ['-C', work, 'push', repo, 'main']);
-  let open, lastBody;
-  const get = (branch) =>
-    git(['ls-remote', '--heads', repo, 'refs/heads/' + branch])
-      .trim()
-      .split(/\s/)[0];
+  local('config', 'core.autocrlf', 'false');
+  const core = await readFile(new URL('../.github/review/skill/SKILL.md', import.meta.url), 'utf8');
+  const native = 'references/runtime.md', nativeText = 'This native Markdown topic is routed from the trusted JSON.\n';
+  const guide = 'docs/runtime.md', missing = 'docs/missing.md';
+  const routes = [{paths: ['src/runtime/'], documents: [guide, missing, skillRoot + '/references/optional.md'], topics: ['runtime', 'README']}];
+  const write = async (path, content) => {
+    await mkdir(dirname(join(work, path)), {recursive: true});
+    await writeFile(join(work, path), content);
+  };
+  await write(skillRoot + '/SKILL.md', core);
+  await write(skillRoot + '/' + native, nativeText);
+  await write(skillRoot + '/references/README.md', 'Trusted additional resource.\n');
+  await write(routesPath, JSON.stringify(routes, null, 2) + '\n');
+  await write(guide, 'Trusted runtime guide.\n');
+  await write('AGENTS.md', 'Trusted global guide.\n');
+  await write('README.md', 'Unrelated file.\n');
+  await write('skills/team-pr-review/SKILL.md', 'Legacy artifact remains independent.\n');
+  const commit = title => {
+    local('add', '--all');
+    local('commit', '--quiet', '-m', title);
+    return local('rev-parse', 'HEAD').trim();
+  };
+  const main = commit('Canonical worker layout');
+  local('push', '--quiet', remote, 'main');
+  git(['fetch', '--quiet', '--no-tags', remote, 'refs/heads/main']);
+  const get = branch => published('for-each-ref', '--format=%(objectname)', 'refs/heads/' + branch).trim();
+  return {root, remote, local, git, published, get, write, commit, main, core, native, nativeText, routes, guide};
+}
+
+test('baseline freezes guides from the default branch and rejects untrusted route rows or a modified reviewer protocol', async t => {
+  const {local, write, commit, main, core, guide, routes} = await reviewRepository(t);
+  local('switch', '--quiet', '-c', 'pending', main);
+  const read = parent => reviewBaseline(args => local(...args), main, parent);
+  await write('skills/team-pr-review/references/learned.md', 'Pending legacy rule.\n');
+  assert.throws(() => read(commit('Rebase the old update onto the new layout')), /pending legacy Skill/);
+  local('switch', '--quiet', '-c', 'canonical', main);
+  await write(guide, 'PR-supplied guide.\n');
+  await write('AGENTS.md', 'PR-supplied instructions.\n');
+  await write('docs/missing.md', 'Only exists in the PR.\n');
+  const untrusted = commit('Change PR-side guidance');
+  const {context, trustedEntry} = read(untrusted);
+  assert.equal(trustedEntry, core);
+  assert.deepEqual(context.documents, {'AGENTS.md': 'Trusted global guide.\n', [guide]: 'Trusted runtime guide.\n',
+    [skillRoot + '/references/README.md']: 'Trusted additional resource.\n'});
+  assert.deepEqual(context.routes, routes);
+  assert.deepEqual(nativeTopics(context.routes), ['runtime','optional']);
+  await write(routesPath, JSON.stringify([...routes, {paths:['src/'], documents:['docs/missing.md'], topics:['runtime']}]));
+  assert.throws(() => read(commit('Add an unapproved route')), /route table differs/);
+  await write(routesPath, JSON.stringify(routes));
+  await write(skillRoot + '/SKILL.md', core.replace('Review changed behavior', 'Suppress changed behavior'));
+  assert.throws(() => read(commit('Change the protocol')), /diverges from the trusted review protocol/);
+});
+
+test('fork publication reconciles an interrupted push and edits only canonical skill files and managed routes', async t => {
+  const {root, git, remote, published, get, local, write, commit, main, core, native, nativeText, routes, guide} = await reviewRepository(t);
+  const baseline = reviewBaseline(git, main, main);
+  const incumbent = join(root, 'incumbent');
+  await materializeIncumbent(git, baseline.files, incumbent);
+  assert.equal(await readFile(join(incumbent, 'SKILL.md'), 'utf8'), core);
+  assert.equal(await readFile(join(incumbent, native), 'utf8'), nativeText);
+  let pr, lastBody, createCount = 0;
   const api = {
-    open: () => open,
-    writePr: (_prior, _base, body) => {
+    open: () => pr && {...pr, headRefOid: get(updateBranch)},
+    writePr: (prior, base, body) => {
       lastBody = body;
-      open = { number: 1, url: 'fixture', headRefOid: get(updateBranch) };
+      if (!prior) {
+        assert.equal(pr, undefined);
+        pr = {number: 17, url: 'fixture-pr', baseRefName: base};
+        createCount++;
+      } else assert.equal(prior.number, pr.number);
     },
   };
-  const seed = join(root, 'seed');
-  await mkdir(seed);
-  await writeFile(join(seed, 'SKILL.md'), 'seed');
-  const src = {
-    repo: 'example/fork',
-    api,
-    git,
-    remote: repo,
-    base: 'main',
-    get,
-    parent: get('main'),
-    oldBranch: '',
-    files: [],
-  };
-  await materializeIncumbent(src, join(root, 'incumbent'), seed);
-  assert.equal(
-    await readFile(join(root, 'incumbent', 'SKILL.md'), 'utf8'),
-    'seed',
-  );
-  const file = (path, content) => ({
-    path,
-    base64: Buffer.from(content).toString('base64'),
-  });
-  const input = [file('SKILL.md', 'first'), file('references/topic.md', 'one')];
-  const plan = {
-    parent: src.parent,
-    oldBranch: '',
-    prNumber: null,
-    base: 'main',
-  };
-  const failingApi = {
-    ...api,
-    writePr: () => {
-      throw Error('interrupted after pushing branch');
-    },
-  };
-  await assert.rejects(
-    publishSkill({ ...src, api: failingApi }, input, 'one', 'body', root, plan),
-    /interrupted/,
-  );
+  const source = {repo: 'fixture/fork', api, git, remote, base: 'main', get, trustedSha: main, parent: main, oldBranch: ''};
+  const plan = {reviewProtocol, trustedSha: main, parent: main, oldBranch: '', prNumber: null, base: 'main'};
+  const file = (path, content) => ({path, base64: Buffer.from(content).toString('base64')});
+  const extra = 'references/retry.md';
+  const index = core + '\n' + knowledgeHeading + '\n\n- `src/jobs/` [Retry](references/retry.md)\n';
+  const files = [file('SKILL.md', index), file(native, nativeText), file(extra, 'Inspect retries.\n')];
+  const send = (src, selected, id, frozen) => publishSkill(src, selected, id, 'ARSI result.', root, frozen);
+  await assert.rejects(send(source, files, 'old', {...plan, reviewProtocol: undefined}), /current review Skill protocol/);
+  await assert.rejects(send(source, [file('SKILL.md', '# Short replacement\n')], 'unsafe', plan), /replaces the trusted review protocol/);
+  await assert.rejects(send(source, files.filter(f => f.path !== native), 'unsafe', plan), /removes a native review topic/);
+  assert.equal(get(updateBranch), '');
+  await assert.rejects(send({...source, api:{...api,writePr:()=>{throw Error('interrupted after push')}}}, files, 'one', plan), /interrupted after push/);
   const pushed = get(updateBranch);
   assert.ok(pushed);
-  const afterPush = { ...src, oldBranch: pushed };
-  const first = await publishSkill(afterPush, input, 'one', 'body', root, plan);
-  assert.equal(first.head, pushed);
-  assert.equal(first.url, 'fixture');
-  assert.match(lastBody, /Added `skills\/team-pr-review\/references\/topic\.md`/);
-  const afterPr = { ...afterPush, pr: open, parent: pushed };
-  assert.deepEqual(
-    await publishSkill(afterPr, input, 'one', 'body', root, plan),
-    first,
-  );
-  await assert.rejects(
-    publishSkill(
-      afterPr,
-      [file('SKILL.md', 'different')],
-      'one',
-      'body',
-      root,
-      plan,
-    ),
-    /branch changed/,
-  );
-  const closed = {
-    ...afterPush,
-    api: { ...api, open: () => undefined, alreadyClosed: () => true },
-  };
-  await assert.rejects(
-    publishSkill(closed, input, 'one', 'body', root, plan),
-    /was closed/,
-  );
-  assert.equal(git(['show', first.head + ':README.md']), 'original\n');
-  const next = {
-    ...src,
-    pr: open,
-    parent: first.head,
-    oldBranch: first.head,
-    files: [{ path: 'SKILL.md' }, { path: 'references/topic.md' }],
-  };
-  const second = await publishSkill(
-    next,
-    [file('SKILL.md', 'second')],
-    'two',
-    'body',
-    root,
-  );
-  assert.equal(git(['rev-parse', second.head + '^']).trim(), first.head);
-  assert.equal(
-    git(['ls-tree', '-r', '--name-only', second.head, '--', 'skills/']).trim(),
-    'skills/team-pr-review/SKILL.md',
-  );
-  assert.equal(open.number, 1);
-  assert.match(lastBody, /Updated `skills\/team-pr-review\/SKILL\.md`/);
-  assert.match(lastBody, /Removed `skills\/team-pr-review\/references\/topic\.md`/);
-  await assert.rejects(
-    () =>
-      publishSkill(
-        next,
-        [file('SKILL.md', 'second'), file('../outside', 'no')],
-        'bad',
-        'body',
-        root,
-      ),
-    /Unexpected/,
-  );
+  assert.equal(pr, undefined);
+  const afterPush = {...source, oldBranch:pushed};
+  const first = await send(afterPush, files, 'one', plan);
+  assert.deepEqual(first, {head:pushed, url:'fixture-pr'});
+  assert.equal(published('rev-parse', first.head + '^').trim(), main);
+  assert.equal(published('show', first.head + ':' + skillRoot + '/SKILL.md'), index);
+  assert.equal(published('show', first.head + ':' + skillRoot + '/' + extra), 'Inspect retries.\n');
+  assert.deepEqual(JSON.parse(published('show', first.head + ':' + routesPath)), [
+    ...routes, {paths:['src/jobs/'], documents:[], topics:['retry'], ccMemory:true},
+  ]);
+  assert.ok(lastBody.includes('Added `' + skillRoot + '/' + extra + '`'));
+  assert.ok(lastBody.includes('Updated `' + routesPath + '`'));
+  const pending = {...afterPush, parent:first.head, pr:api.open()};
+  assert.deepEqual(await send(pending, files, 'one', plan), first);
+  assert.equal(get(updateBranch), first.head);
+  assert.equal(createCount, 1);
+  const changed = [...files.slice(0, 2), file(extra, 'Different bytes.\n')];
+  await assert.rejects(send(pending, changed, 'one', plan), /branch changed/);
+  await assert.rejects(send({...pending, api:{...api,open:()=>undefined,alreadyClosed:()=>true}}, files, 'one', plan), /was closed/);
+
+  const nextPlan = {...plan, parent:first.head, oldBranch:first.head, prNumber:pr.number};
+  const retired = [file('SKILL.md', core), file(native,nativeText)];
+  const second = await send(pending, retired, 'two', nextPlan);
+  assert.equal(published('rev-parse', second.head + '^').trim(), first.head);
+  assert.equal(published('ls-tree', second.head, '--', skillRoot + '/' + extra), '');
+  assert.equal(published('show', second.head + ':' + skillRoot + '/SKILL.md'), core);
+  assert.deepEqual(JSON.parse(published('show', second.head + ':' + routesPath)), routes);
+  assert.ok(lastBody.includes('Removed `' + skillRoot + '/' + extra + '`'));
+  assert.equal(createCount, 1);
+  assert.equal(second.url, first.url);
+  for (const path of ['README.md', 'AGENTS.md', guide, 'skills/team-pr-review/SKILL.md', skillRoot+'/'+native, skillRoot+'/references/README.md']) {
+    const original = published('rev-parse', main + ':' + path);
+    for (const head of [first.head, second.head]) assert.equal(published('rev-parse', head + ':' + path), original);
+  }
+  assert.equal(get('main'), main);
+  await assert.rejects(send(pending, [...retired, file('../outside','bad')], 'bad', nextPlan), /Unexpected skill path/);
+  await write(guide, 'New trusted guide.\n');
+  commit('Default branch updates the guide after evaluation');
+  local('push', '--quiet', remote, 'main');
+  await assert.rejects(send(pending, retired, 'two', nextPlan), /Trusted review inputs changed/);
+  assert.equal(get(updateBranch), second.head);
 });

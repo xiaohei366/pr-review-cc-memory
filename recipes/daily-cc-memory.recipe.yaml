@@ -4,7 +4,10 @@ memory: false
 reflection: false
 application:
   plugin: application.skill
-  config: {directory: ../skills/team-pr-review}
+  config:
+    directory: ../.github/review/skill
+    trustedEntryPath: ../.github/review/skill/SKILL.md
+    routedTopics: [evidence]
 policy:
   id: policy.cc-memory
   config:
@@ -21,7 +24,7 @@ bindings:
     config:
       manifestPath: ${CC_MEMORY_MANIFEST}
       repositoryPath: ${CC_MEMORY_TARGET}
-      systemPromptPath: ${CC_MEMORY_SYSTEM_PROMPT}
+      reviewContextPath: ${CC_MEMORY_REVIEW_CONTEXT}
 budget:
   elapsedWallMs: 21600000
   operations: 120

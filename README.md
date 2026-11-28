@@ -2,7 +2,7 @@
 
 This project runs a daily ARSI experiment that learns a review skill from completed Codex sessions and merged GitHub review threads. An independent replay compares the incumbent and proposed skills on three historical PRs before an update reaches a human reviewer.
 
-The [current fork experiment](experiments/cc-memory-fork-20261128-04/README.md) restored a valid rule, learned a recovery rule and promoted a larger skill on a four-defect replay. The [original run history](experiments/cc-memory-fork-20261128-03/README.md) includes the earlier high-noise candidate that the selector rejected.
+The [fork experiment](experiments/cc-memory-fork-20261128-04/README.md) restored a valid rule, learned a recovery rule and promoted a larger skill on a four-defect replay. The [original run history](experiments/cc-memory-fork-20261128-03/README.md) includes the earlier high-noise candidate that the selector rejected. Both reports use the review protocol frozen for those runs.
 
 ## Start a run
 
@@ -16,7 +16,7 @@ node scripts/collect-codex-notes.mjs --repo /work/ember-rsi --handle maintainer 
 
 The collector reads user and assistant messages from completed Codex sessions for the target repository. It removes injected system blocks, redacts the conversation locally, and gives the distiller read-only access to a temporary directory containing that one conversation. The distiller can page through long sessions. The team Git inbox receives validated, normalized Markdown notes. Run `node scripts/sync-notes.mjs --inbox inbox --remote <team-git-url> --branch main` to append the notes to the team repository. The hub reads the committed notes.
 
-Use a local clone containing the historical PR commits. The hub uses the live review system prompt from the target branch and reads the incumbent under `skills/team-pr-review/`. On first use it falls back to the seed in this project. The following command runs the hub on a fork and opens or updates its skill PR after a successful selection.
+Use a local clone containing the historical PR commits. The target fork's default branch must include the [ARSI review Skill](https://github.com/ARSI-LAB/ARSI/blob/fdc043df06916245a26401b4ccf9815efdaddb6b/.github/review/skill/SKILL.md) and its `.github/review/context-routes.json`. Bring an existing automation branch up to that layout before using it as the incumbent. The following command runs the hub on a fork and opens or updates its skill PR after a successful selection.
 
 ```sh
 node scripts/run-daily-hub.mjs --repo /work/ember-rsi --target YOUR_ACCOUNT/ember-rsi --history ARSI-LAB/ARSI --pull-team --publish
@@ -26,7 +26,15 @@ node scripts/run-daily-hub.mjs --repo /work/ember-rsi --target YOUR_ACCOUNT/embe
 
 For each target, the hub remembers which GitHub PRs have supplied learning evidence and which have supplied held-out cases. It also checks merge commits across fork aliases. A later day can repeat a replay in the same role. A pin that would move an earlier learning PR into the replay set is rejected. Each new run freezes its GitHub collection metadata alongside its recipe.
 
-For an explicit repair of a lost seed topic, pass `--restore-seed-topic evidence`. The fork's current skill remains the measured incumbent. The organizer receives the versioned topic as a maintainer request, and publication checks its restored text and original routing. This input is identified separately from the distilled session notes.
+### Trusted review inputs
+
+Each run pins the target's default-branch SHA and the incumbent SHA in `source.json`. The default branch supplies the review protocol, `AGENTS.md`, route table and repository guides. An open automation PR can supply the incumbent's learned topics. Both replay arms use the candidate's `SKILL.md` as their single review entry and use the full set of changed paths to load the matching guides and existing files under `.github/review/skill/references/`.
+
+The organizer preserves the trusted frontmatter and protocol. It can add a `## Team review knowledge` section with topic links and literal file paths or directory prefixes. On promotion, the hub publishes the selected Skill and the corresponding path-to-topic rows in `.github/review/context-routes.json` in one commit. Existing maintainer routes are preserved. After merge, the ARSI Worker and local review pick up those topics from their trusted baseline.
+
+The bundled [evidence topic](.github/review/skill/references/evidence.md) retains the original `reported-outcome` rule. Its [seed routes](.github/review/context-routes.json) cover `src/runtime/` and `src/contracts/models/`. Pass `--restore-seed-topic evidence` to propose this rule explicitly if the target lost it. The fork's current Skill remains the measured incumbent. Publication checks the restored text and its effective routing.
+
+When migrating an open Skill PR from the old layout, carry its learned references into `.github/review/skill/references/`, record their path mappings in the target route table, and preserve the default branch's review protocol. Remeasure this tree under a fresh run ID before publishing.
 
 Reviewers and session distillers have paginated file listing, reading and literal search over the prepared directory. The Codex process starts in an empty directory with a read-only permissions profile. A local MCP server exposes the prepared text snapshot. Git credentials, command execution and repository scripts are outside this interface. The judge and GitHub thread classifier receive their supplied evidence without the file tools.
 

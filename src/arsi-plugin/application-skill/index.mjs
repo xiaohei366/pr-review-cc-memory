@@ -1,7 +1,8 @@
-import { lstat } from 'node:fs/promises';
-import { matchesGlob, posix, resolve } from 'node:path';
+import { lstat, readFile } from 'node:fs/promises';
+import { join, matchesGlob, posix, resolve } from 'node:path';
 import { applicationContract } from 'arsi';
 import { parse as parseYaml } from 'yaml';
+import { knowledgeRoutes, referenceTopic, trustedCore } from '../../review-layout.mjs';
 
 const maxIndexBytes = 25_000;
 const maxTopicBytes = 16_000;
@@ -12,22 +13,27 @@ const target = {
   id: 'target.team-pr-review',
   description: 'A routed Markdown review skill; all paths are relative to the skill root.',
   entries: [
-    { path: 'SKILL.md', kind: 'file', description: 'Universal checks and route index (200 lines maximum).', changes: ['modify'], content: { encoding: 'utf-8', minBytes: 1, maxBytes: maxIndexBytes } },
+    { path: 'SKILL.md', kind: 'file', description: 'Trusted review protocol followed by an editable Team review knowledge section (200 lines maximum).', changes: ['modify'], content: { encoding: 'utf-8', minBytes: 1, maxBytes: maxIndexBytes } },
     { path: 'references', kind: 'directory', description: 'At most 24 routed topic files, with stable rule IDs.', changes: ['create', 'modify', 'delete'], include: ['*.md'], content: { encoding: 'utf-8', minBytes: 1, maxBytes: maxTopicBytes } },
   ],
   protected: [],
   constraints: { maxChangedFiles: 2 * maxTopics + 1, maxChangedBytes: 2 * maxTopics * maxTopicBytes + maxIndexBytes },
 };
 
+function frontmatter(text) {
+  const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  return header && parseYaml(header[1]);
+}
+
 /** Validate exactly the immutable bytes later registered as an ARSI candidate. */
-export function validateSkill(tree) {
+export function validateSkill(tree, { trustedEntry, routedTopics, retainedTopics = [] } = {}) {
   if (tree?.kind !== 'file-tree' || !Array.isArray(tree.files) || tree.files.length > 1 + maxTopics)
     throw new Error('Expected a bounded Markdown file-tree');
   const files = new Map();
   const ids = new Set();
   for (const file of tree.files) {
     const path = file.path;
-    if (path !== 'SKILL.md' && !/^references\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(path))
+    if (path !== 'SKILL.md' && !referenceTopic(path))
       throw new Error('Path outside review skill target: ' + path);
     if (files.has(path)) throw new Error('Duplicate skill path: ' + path);
     const bytes = Buffer.from(file.base64, 'base64');
@@ -42,10 +48,12 @@ export function validateSkill(tree) {
   }
   const index = files.get('SKILL.md');
   if (!index || index.split('\n').length - Number(index.endsWith('\n')) > 200) throw new Error('SKILL.md is required and limited to 200 lines');
-  const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(index);
-  const metadata = header && parseYaml(header[1]);
-  if (metadata?.name !== 'team-pr-review' || typeof metadata.description !== 'string' || !metadata.description.trim())
-    throw new Error('SKILL.md requires team-pr-review name and a description in YAML frontmatter');
+  const metadata = frontmatter(index);
+  const canonical = metadata?.name === 'skill';
+  if ((!canonical && metadata?.name !== 'team-pr-review') || typeof metadata.description !== 'string' || !metadata.description.trim())
+    throw new Error('Invalid review skill name or description in SKILL.md frontmatter');
+  if (trustedEntry !== undefined && (!canonical || trustedCore(index) !== trustedCore(trustedEntry)))
+    throw new Error('Candidate must preserve the trusted SKILL.md frontmatter and review protocol');
   const routed = new Set();
   for (const [name, content] of files) {
     for (const match of content.matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g)) {
@@ -53,10 +61,20 @@ export function validateSkill(tree) {
       const link = decodeURIComponent(match[1].split('#')[0]);
       const destination = posix.join(posix.dirname(name), link);
       if (link.includes('\\') || link.startsWith('/') || !files.has(destination)) throw new Error('Missing or invalid local skill link: ' + match[1]);
-      if (name === 'SKILL.md') routed.add(destination);
+      if (name === 'SKILL.md' && !canonical) routed.add(destination);
     }
   }
-  for (const path of files.keys()) if (path !== 'SKILL.md' && !routed.has(path)) throw new Error('Topic missing from SKILL.md routes: ' + path);
+  if (canonical) {
+    for (const topic of [...(routedTopics ?? []), ...knowledgeRoutes(index).flatMap(row => row.topics)]) {
+      routed.add('references/' + topic + '.md');
+    }
+    for (const path of retainedTopics) if (!files.has(path)) throw new Error('Missing incumbent native review topic: ' + path);
+  }
+  // Analyzer and selector read accepted artifacts without the application's
+  // external route table. The application always checks it at mutation time.
+  if (!canonical || routedTopics !== undefined) {
+    for (const path of files.keys()) if (path !== 'SKILL.md' && !routed.has(path)) throw new Error('Topic missing from skill routes: ' + path);
+  }
   return files;
 }
 
@@ -83,13 +101,38 @@ function compareTrees(before, after, limits = {}) {
 export const applicationDefinition = {
   id: 'application.skill',
   contract: applicationContract,
-  configSchema: { type: 'object', additionalProperties: false, required: ['directory'], properties: { directory: { type: 'string', minLength: 1, 'x-rsi-path': 'local-directory' } } },
+  configSchema: {
+    type: 'object', additionalProperties: false, required: ['directory'],
+    properties: {
+      directory: { type: 'string', minLength: 1, 'x-rsi-path': 'local-directory' },
+      trustedEntryPath: { type: 'string', minLength: 1, 'x-rsi-path': 'local-file' },
+      routedTopics: { type: 'array', uniqueItems: true, items: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' } },
+    },
+  },
   async create(config, services) {
     const directory = resolve(services.rootDirectory, config.directory);
+    const path = config.trustedEntryPath ? resolve(services.rootDirectory, config.trustedEntryPath) : join(directory, 'SKILL.md');
+    if (!(await lstat(path)).isFile()) throw new Error('Expected a regular trusted skill entry');
+    const entry = await readFile(path, 'utf8');
+    // Old experiments used a mutable team-pr-review seed without a trusted
+    // entry field. Canonical recipes always freeze the original protocol.
+    const legacy = !config.trustedEntryPath && frontmatter(entry)?.name === 'team-pr-review';
+    const routedTopics = config.routedTopics ?? [];
+    const retainedTopics = [];
+    for (const topic of routedTopics) {
+      const topicPath = 'references/' + topic + '.md';
+      try {
+        if (!(await lstat(join(directory, topicPath))).isFile()) throw new Error('Expected regular native review topic: ' + topicPath);
+        retainedTopics.push(topicPath);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+    const validation = {trustedEntry: legacy ? undefined : entry, routedTopics, retainedTopics};
     const snapshot = async () => {
       if (!(await lstat(directory)).isDirectory()) throw new Error('Skill seed must be a real directory');
       const artifactRef = await services.artifacts.capture(directory);
-      validateSkill(await services.artifacts.readJson(artifactRef));
+      validateSkill(await services.artifacts.readJson(artifactRef), validation);
       return artifactRef;
     };
     services.event?.on('rsi/doctor', () => [{ id: 'seed', reason: 'Provide a valid routed review skill.', check: async () => Boolean(await snapshot()) }]);
@@ -110,7 +153,7 @@ export const applicationDefinition = {
           if (edit.parentCandidateRef !== parent.ref) throw new Error('Edit workspace belongs to another parent');
           const ref = await services.artifacts.capture(edit.directory);
           const tree = await services.artifacts.readJson(ref);
-          validateSkill(tree);
+          validateSkill(tree, validation);
           const changes = compareTrees(await services.artifacts.readJson(parent.artifactRef), tree, input.editConstraints);
           if (!changes.length) return { action: 'commit', status: 'no-change', candidateRef: parent.ref, diffRef: null };
           const candidateRef = await context.recordCandidate(ref, parent.ref);
