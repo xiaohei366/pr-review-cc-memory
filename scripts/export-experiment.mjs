@@ -37,6 +37,7 @@ try {
       cohort.push({ pr: item.id, hits, confirmed, noise, duplicates, unacted, unsupported,
         headSha, mounted, citedRuleIds, successfulWorkspaceToolCalls: workspaceCalls && toolCounts });
     }
+    const attribution = m.extensions?.find(e => e.schemaId === 'cc-memory.rule-attribution/v1');
     measurements.push({
       ref: m.ref,
       candidate: m.candidateRef,
@@ -48,6 +49,7 @@ try {
       ),
       conditions: await artifacts.readJson(m.conditions.artifactRef),
       provenance: await artifacts.readJson(m.provenance.artifactRef),
+      ruleAttribution: attribution ? (await artifacts.readJson(attribution.artifactRef)).rules : [],
       cohort,
     });
   }

@@ -1,0 +1,502 @@
+{
+  "experimentId": "cc-memory-fork-20261128-04",
+  "target": "xiaohei366/ember-rsi",
+  "parent": "49cbb5c5fd3f1f58357672d4d18b78e631a28b7a",
+  "accepted": true,
+  "baselineMeasurementRef": "measurement-ce404a9b0d13b9ba7369bec0aa68f39be6b2d5f854e98f0d629aa25956899214",
+  "candidateRef": "candidate-ce7cef608230a27da08a9bd9979e5d8b",
+  "decisionRef": "artifact:e977f6905e21a16077ed425dda6569b62887266c284e7a5df1624019fd08f1b0",
+  "incumbentRef": "candidate-65e7e5b7ccd9514cb2de179c1aabb11e",
+  "lastMeasurementRef": "measurement-52a536e0365ee37afebe9293e043bfb01bcab6f05a3c7188367ea48a1987e150",
+  "measurementRef": "measurement-52a536e0365ee37afebe9293e043bfb01bcab6f05a3c7188367ea48a1987e150",
+  "organizerStatus": "created",
+  "rounds": 1,
+  "baseline": {
+    "bytes": 625,
+    "noise": 0.6666666666666666,
+    "recall": 0.5
+  },
+  "selected": {
+    "bytes": 1524,
+    "noise": 0.6666666666666666,
+    "recall": 0.5
+  },
+  "last": {
+    "bytes": 1524,
+    "noise": 0.6666666666666666,
+    "recall": 0.5
+  },
+  "sources": [
+    "inbox/2026-11-11/maintainer-2802cdd2158b5dfa.md",
+    "inbox/2026-11-13/maintainer-975066431165a25f.md",
+    "inbox/2026-11-17/maintainer-aa9a6a516aeea1c9.md",
+    "xiaohei366/ember-rsi#19",
+    "xiaohei366/ember-rsi#20",
+    "maintainer:restore:evidence"
+  ],
+  "cases": [
+    "88",
+    "90",
+    "71"
+  ],
+  "usage": {
+    "evaluationRuns": 2,
+    "modelCalls": 12,
+    "operations": 23
+  },
+  "artifactRef": "artifact:871c3b6009280563f0143fa48036a01af6563755be6476eeb24d9c72f3859b18",
+  "restorations": [
+    {
+      "path": "references/evidence.md",
+      "contentRetained": true,
+      "routesRetained": true
+    }
+  ],
+  "publication": {
+    "url": "https://github.com/xiaohei366/ember-rsi/pull/28",
+    "head": "8ac995c661b35f46b7447dabedd8b31f713125db"
+  },
+  "measurements": [
+    {
+      "ref": "measurement-ce404a9b0d13b9ba7369bec0aa68f39be6b2d5f854e98f0d629aa25956899214",
+      "candidate": "candidate-65e7e5b7ccd9514cb2de179c1aabb11e",
+      "started": "2026-11-28T03:55:27.092Z",
+      "finished": "2026-11-28T04:02:25.588Z",
+      "comparisonKey": "a55b97c7cf769fb343de69ffefbeadc3bf9d66299db44d9edf41445a7b5e4bc5",
+      "metrics": {
+        "bytes": 625,
+        "noise": 0.6666666666666666,
+        "recall": 0.5
+      },
+      "conditions": {
+        "cohortDigest": "87c33aa7f794d7aefdc90ed8e11a6c7d8597d9248d91acd5186acd1c52f31ab8",
+        "effort": "xhigh",
+        "implementationDigest": "ebaf89429a33a2c4b12eca336837fa073d644365ac896a5270792951ee9d22d3",
+        "model": "gpt-6.2-sol",
+        "promptDigest": "75502494031c4ff8c54adede55b2ff6a0acbd58165d5cf9f8944ca698cb2674a",
+        "temperature": "native-cli-default"
+      },
+      "provenance": {
+        "cacheHit": false,
+        "caseCount": 3,
+        "sdkRunId": "a83ee6dc-ab58-43c8-a2dd-3194ec07b3c9",
+        "skillDigest": "31c6a50d8e23ba10b3530a59d8ebef66b7f5750ebfa178bc8815aff2ed73e7b4"
+      },
+      "ruleAttribution": [
+        {
+          "excessNoise": 0,
+          "matchedFixes": 0,
+          "ruleId": "terminal-trial-resource-cleanup"
+        }
+      ],
+      "cohort": [
+        {
+          "pr": "88",
+          "hits": 0,
+          "confirmed": 1,
+          "noise": 2,
+          "duplicates": 0,
+          "unacted": 0,
+          "unsupported": 2,
+          "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+          "mounted": [
+            "SKILL.md"
+          ],
+          "citedRuleIds": [],
+          "successfulWorkspaceToolCalls": {
+            "read_file": 110,
+            "list_files": 7,
+            "search_text": 95
+          }
+        },
+        {
+          "pr": "90",
+          "hits": 1,
+          "confirmed": 1,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "unsupported": 0,
+          "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+          "mounted": [
+            "SKILL.md",
+            "references/trial-cleanup.md"
+          ],
+          "citedRuleIds": [],
+          "successfulWorkspaceToolCalls": {
+            "read_file": 71,
+            "search_text": 49,
+            "list_files": 12
+          }
+        },
+        {
+          "pr": "71",
+          "hits": 1,
+          "confirmed": 2,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "unsupported": 0,
+          "headSha": "7b0c02c2e357a119cc98470c8e045cf5fa2f7d31",
+          "mounted": [
+            "SKILL.md",
+            "references/trial-cleanup.md"
+          ],
+          "citedRuleIds": [
+            "terminal-trial-resource-cleanup"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "search_text": 101,
+            "read_file": 68,
+            "list_files": 2
+          }
+        }
+      ]
+    },
+    {
+      "ref": "measurement-52a536e0365ee37afebe9293e043bfb01bcab6f05a3c7188367ea48a1987e150",
+      "candidate": "candidate-ce7cef608230a27da08a9bd9979e5d8b",
+      "started": "2026-11-28T04:05:05.487Z",
+      "finished": "2026-11-28T04:11:34.546Z",
+      "comparisonKey": "a55b97c7cf769fb343de69ffefbeadc3bf9d66299db44d9edf41445a7b5e4bc5",
+      "metrics": {
+        "bytes": 1524,
+        "noise": 0.6666666666666666,
+        "recall": 0.5
+      },
+      "conditions": {
+        "cohortDigest": "87c33aa7f794d7aefdc90ed8e11a6c7d8597d9248d91acd5186acd1c52f31ab8",
+        "effort": "xhigh",
+        "implementationDigest": "ebaf89429a33a2c4b12eca336837fa073d644365ac896a5270792951ee9d22d3",
+        "model": "gpt-6.2-sol",
+        "promptDigest": "75502494031c4ff8c54adede55b2ff6a0acbd58165d5cf9f8944ca698cb2674a",
+        "temperature": "native-cli-default"
+      },
+      "provenance": {
+        "cacheHit": false,
+        "caseCount": 3,
+        "sdkRunId": "0f3ba9bf-cd42-48c1-8058-e4be6d3b4198",
+        "skillDigest": "1bdc68aab088b0e4a7305cf23661e2015fc67e42979143d95629c0f0685795f0"
+      },
+      "ruleAttribution": [
+        {
+          "excessNoise": 0,
+          "matchedFixes": 0,
+          "ruleId": "reported-outcome"
+        },
+        {
+          "excessNoise": 0,
+          "matchedFixes": 0,
+          "ruleId": "experiment-resume-preserves-failure-record"
+        },
+        {
+          "excessNoise": 0,
+          "matchedFixes": 0,
+          "ruleId": "terminal-trial-resource-cleanup"
+        }
+      ],
+      "cohort": [
+        {
+          "pr": "88",
+          "hits": 0,
+          "confirmed": 1,
+          "noise": 2,
+          "duplicates": 0,
+          "unacted": 0,
+          "unsupported": 2,
+          "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+          "mounted": [
+            "SKILL.md",
+            "references/evidence.md"
+          ],
+          "citedRuleIds": [
+            "reported-outcome"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "list_files": 9,
+            "read_file": 104,
+            "search_text": 111
+          }
+        },
+        {
+          "pr": "90",
+          "hits": 1,
+          "confirmed": 1,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "unsupported": 0,
+          "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+          "mounted": [
+            "SKILL.md",
+            "references/trial-cleanup.md",
+            "references/experiment-recovery.md",
+            "references/evidence.md"
+          ],
+          "citedRuleIds": [
+            "reported-outcome",
+            "experiment-resume-preserves-failure-record"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "search_text": 81,
+            "list_files": 8,
+            "read_file": 58
+          }
+        },
+        {
+          "pr": "71",
+          "hits": 1,
+          "confirmed": 2,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "unsupported": 0,
+          "headSha": "7b0c02c2e357a119cc98470c8e045cf5fa2f7d31",
+          "mounted": [
+            "SKILL.md",
+            "references/trial-cleanup.md",
+            "references/experiment-recovery.md",
+            "references/evidence.md"
+          ],
+          "citedRuleIds": [
+            "experiment-resume-preserves-failure-record",
+            "reported-outcome",
+            "terminal-trial-resource-cleanup"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "read_file": 70,
+            "list_files": 1,
+            "search_text": 74
+          }
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "callId": "call-35842bfa1635e5abe9a800054081bf59",
+      "parentCallId": "root",
+      "pluginId": "application.skill",
+      "path": "initialize",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T03:55:27.077Z",
+      "finishedAt": "2026-11-28T03:55:27.083Z"
+    },
+    {
+      "callId": "call-9a59fabf69757c3f5b730317bda7c533",
+      "parentCallId": "root",
+      "pluginId": "evaluator.pr-review",
+      "path": "steps/baseline",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T03:55:27.091Z",
+      "finishedAt": "2026-11-28T04:02:25.625Z"
+    },
+    {
+      "callId": "call-6756fe585efb3dd4372f74281acf1d71",
+      "parentCallId": "call-9a59fabf69757c3f5b730317bda7c533",
+      "pluginId": "application.skill",
+      "path": "acquire",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T03:55:27.094Z",
+      "finishedAt": "2026-11-28T03:55:27.100Z"
+    },
+    {
+      "callId": "call-32646426406a1e44d6e422a853502130",
+      "parentCallId": "call-9a59fabf69757c3f5b730317bda7c533",
+      "pluginId": "application.skill",
+      "path": "release",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:02:25.620Z",
+      "finishedAt": "2026-11-28T04:02:25.623Z"
+    },
+    {
+      "callId": "call-6b991048b8b01ee161b2127d9a6a4672",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-2cea078a1add370c579dcb1d6868c1490cc989d049eb5ee4a4885d6f05defa76/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:02:25.640Z",
+      "finishedAt": "2026-11-28T04:03:15.385Z"
+    },
+    {
+      "callId": "call-de3c5641d484e863539d3e51290a3226",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-1b0f35852ed8b18b10a8adbc6650e414556b8e8778460511df44e909f2464c28/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:02:25.641Z",
+      "finishedAt": "2026-11-28T04:03:04.811Z"
+    },
+    {
+      "callId": "call-cc59bf01388ea74aa1a3f29568d2d2ae",
+      "parentCallId": "call-de3c5641d484e863539d3e51290a3226",
+      "pluginId": "agent.codex",
+      "path": "call-de3c5641d484e863539d3e51290a3226",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:02:25.654Z",
+      "finishedAt": "2026-11-28T04:03:04.808Z"
+    },
+    {
+      "callId": "call-eebd5c2f4e6a51c3276a25f9f8f67464",
+      "parentCallId": "call-6b991048b8b01ee161b2127d9a6a4672",
+      "pluginId": "agent.codex",
+      "path": "call-6b991048b8b01ee161b2127d9a6a4672",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:02:25.654Z",
+      "finishedAt": "2026-11-28T04:03:15.383Z"
+    },
+    {
+      "callId": "call-c6c8521038a13e1801575ec2bba5cb08",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-d4b8fd1f64ea5be8dc35c835708e93f1a299a7d5d4fc703a27a590d5ee8942bb/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:03:04.815Z",
+      "finishedAt": "2026-11-28T04:03:46.887Z"
+    },
+    {
+      "callId": "call-3a748154934ebf6c08297c3528fbc57b",
+      "parentCallId": "call-c6c8521038a13e1801575ec2bba5cb08",
+      "pluginId": "agent.codex",
+      "path": "call-c6c8521038a13e1801575ec2bba5cb08",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:03:04.824Z",
+      "finishedAt": "2026-11-28T04:03:46.886Z"
+    },
+    {
+      "callId": "call-542b0f9fe6ab66d7dbe57eb3137ca822",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-6e58844cb9537bbb52ea6d2c911f8a4eff15f66e83495df1884c2994b3a0f2a3/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:03:15.389Z",
+      "finishedAt": "2026-11-28T04:03:32.822Z"
+    },
+    {
+      "callId": "call-1c2fd152cfa21cf71e0a753741443754",
+      "parentCallId": "call-542b0f9fe6ab66d7dbe57eb3137ca822",
+      "pluginId": "agent.codex",
+      "path": "call-542b0f9fe6ab66d7dbe57eb3137ca822",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:03:15.401Z",
+      "finishedAt": "2026-11-28T04:03:32.821Z"
+    },
+    {
+      "callId": "call-df0537a036519fd78484bb5189e12bf2",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-bf424caadfe0c4113ece846afbedcd94495294ba727df7d196db6f0aa688ef85/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:03:32.826Z",
+      "finishedAt": "2026-11-28T04:03:46.001Z"
+    },
+    {
+      "callId": "call-2ecbc548bffd145ba402b7a475c9785d",
+      "parentCallId": "call-df0537a036519fd78484bb5189e12bf2",
+      "pluginId": "agent.codex",
+      "path": "call-df0537a036519fd78484bb5189e12bf2",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:03:32.836Z",
+      "finishedAt": "2026-11-28T04:03:46.000Z"
+    },
+    {
+      "callId": "call-d25d80bb96127504d8d96492960b7a1b",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-ae8d1eba0f25eaeba153d70e5555b6d6cf9497f8195b99a3df83dd5dd5ccf9ac/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:03:46.006Z",
+      "finishedAt": "2026-11-28T04:04:00.939Z"
+    },
+    {
+      "callId": "call-dcd9a45d1414b1d0b658e9814da30700",
+      "parentCallId": "call-d25d80bb96127504d8d96492960b7a1b",
+      "pluginId": "agent.codex",
+      "path": "call-d25d80bb96127504d8d96492960b7a1b",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:03:46.017Z",
+      "finishedAt": "2026-11-28T04:04:00.938Z"
+    },
+    {
+      "callId": "call-6d8fc98c62103317196304534f292ca4",
+      "parentCallId": "root",
+      "pluginId": "proposer.agent",
+      "path": "steps/consolidate_loop/iteration-0/organize",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:04:00.958Z",
+      "finishedAt": "2026-11-28T04:05:05.469Z"
+    },
+    {
+      "callId": "call-a21ae05132552d361fdc4e31b4cfee80",
+      "parentCallId": "call-6d8fc98c62103317196304534f292ca4",
+      "pluginId": "agent.codex",
+      "path": "call-6d8fc98c62103317196304534f292ca4",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:04:00.971Z",
+      "finishedAt": "2026-11-28T04:05:05.451Z"
+    },
+    {
+      "callId": "call-2eaca7a4d206d97164606d39bec21b85",
+      "parentCallId": "call-6d8fc98c62103317196304534f292ca4",
+      "pluginId": "application.skill",
+      "path": "call-6d8fc98c62103317196304534f292ca4",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:05:05.458Z",
+      "finishedAt": "2026-11-28T04:05:05.464Z"
+    },
+    {
+      "callId": "call-f5a7f5abfdbcabe52bde1cb429f379db",
+      "parentCallId": "root",
+      "pluginId": "evaluator.pr-review",
+      "path": "steps/consolidate_loop/iteration-0/evaluate",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:05:05.486Z",
+      "finishedAt": "2026-11-28T04:11:34.562Z"
+    },
+    {
+      "callId": "call-16d00646dc2735a48a088417ccaa1335",
+      "parentCallId": "call-f5a7f5abfdbcabe52bde1cb429f379db",
+      "pluginId": "application.skill",
+      "path": "acquire",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:05:05.488Z",
+      "finishedAt": "2026-11-28T04:05:05.494Z"
+    },
+    {
+      "callId": "call-657ddc24f47fc691f35c913a5d31ea05",
+      "parentCallId": "call-f5a7f5abfdbcabe52bde1cb429f379db",
+      "pluginId": "application.skill",
+      "path": "release",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:11:34.557Z",
+      "finishedAt": "2026-11-28T04:11:34.561Z"
+    },
+    {
+      "callId": "call-b54add78071cb73226a80a8977e09304",
+      "parentCallId": "root",
+      "pluginId": "selector.non-regression",
+      "path": "steps/consolidate_loop/iteration-0/select",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T04:11:34.570Z",
+      "finishedAt": "2026-11-28T04:11:34.574Z"
+    }
+  ],
+  "selection": {
+    "accepted": true,
+    "after": {
+      "bytes": 1524,
+      "noise": 0.6666666666666666,
+      "recall": 0.5
+    },
+    "before": {
+      "bytes": 625,
+      "noise": 0.6666666666666666,
+      "recall": 0.5
+    },
+    "candidateMeasurementRef": "measurement-52a536e0365ee37afebe9293e043bfb01bcab6f05a3c7188367ea48a1987e150",
+    "epsilon": 0,
+    "incumbentMeasurementRef": "measurement-ce404a9b0d13b9ba7369bec0aa68f39be6b2d5f854e98f0d629aa25956899214",
+    "reason": "Recall and noise passed their independent quality gates.",
+    "schemaVersion": "cc-memory.selection/v1"
+  }
+}

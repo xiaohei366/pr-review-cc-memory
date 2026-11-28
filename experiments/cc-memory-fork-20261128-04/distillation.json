@@ -1,0 +1,30 @@
+{
+  "model": "gpt-6.2-sol",
+  "effort": "xhigh",
+  "sessions": [
+    {
+      "note": "inbox/2026-11-11/maintainer-2802cdd2158b5dfa.md",
+      "messages": 15,
+      "characters": 3023,
+      "readCharacters": 3023,
+      "successfulFileReads": 1,
+      "sanitizedConversationSHA256": "e1f08ca1e69808fef1ce838d3e87dcdeb5641affa8f5f009fc59ca1af9d96b90"
+    },
+    {
+      "note": "inbox/2026-11-13/maintainer-975066431165a25f.md",
+      "messages": 10,
+      "characters": 2092,
+      "readCharacters": 2092,
+      "successfulFileReads": 1,
+      "sanitizedConversationSHA256": "ab4fb289d1e8f58eb3c1811c180e16f540ab88fc0e86af84b40e04ffebed7237"
+    },
+    {
+      "note": "inbox/2026-11-17/maintainer-aa9a6a516aeea1c9.md",
+      "messages": 23,
+      "characters": 4133,
+      "readCharacters": 4133,
+      "successfulFileReads": 1,
+      "sanitizedConversationSHA256": "33affe68642a71d7bab0c812197e492ebef28d135639bb2bc9503e568bb3011c"
+    }
+  ]
+}
