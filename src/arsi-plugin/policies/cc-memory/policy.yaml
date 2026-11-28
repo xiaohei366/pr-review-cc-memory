@@ -24,6 +24,7 @@ state:
   feedback: ''
   round: 0
   accepted: false
+  organizerStatus: null
 require:
   agent: {contract: contract.agent}
   analyzer: {contract: contract.cc-memory-analyzer}
@@ -37,7 +38,7 @@ defaults:
     agent:
       plugin: agent.codex
       config:
-        options: ['-c', 'model="gpt-6.2-sol"', '-c', 'model_reasoning_effort="xhigh"', '-c', 'windows.sandbox="unelevated"', '-c', 'web_search="disabled"', '--disable', 'apps', '--disable', 'plugins', '--disable', 'hooks', '--disable', 'memories', '--disable', 'multi_agent_v2']
+        options: ['-c', 'model="gpt-6.2-sol"', '-c', 'model_reasoning_effort="xhigh"', '-c', 'web_search="disabled"', '--disable', 'apps', '--disable', 'plugins', '--disable', 'hooks', '--disable', 'memories', '--disable', 'multi_agent_v2']
         timeoutMs: 900000
     analyzer:
       plugin: analyzer.cc-memory
@@ -90,7 +91,11 @@ steps:
             suggestions: ${{ steps.analyze.output }}
             repositoryPaths: ${{ config.repositoryPaths }}
             regressionFeedback: ${{ state.feedback }}
+            maintainerRestorations: ${{ config.maintainerRestorations }}
           evidenceRefs: []
+      - id: remember_organizer_status
+        type: state
+        state: {organizerStatus: "${{ steps.organize.output.status }}"}
       - id: check_change
         type: if
         if: ${{ steps.organize.output.status == 'no-change' }}
@@ -133,4 +138,5 @@ output:
   lastMeasurementRef: ${{ state.lastMeasurement }}
   decisionRef: ${{ state.decision }}
   accepted: ${{ state.accepted }}
+  organizerStatus: ${{ state.organizerStatus }}
   rounds: ${{ state.round }}

@@ -53,8 +53,8 @@ export async function readJson(path) {
     throw error;
   }
 }
-export function redact(text) {
-  return text
+export function redact(text, { preserveMarkup = false } = {}) {
+  const sanitized = text
     .replace(
       /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/gi,
       '[redacted]',
@@ -75,8 +75,8 @@ export function redact(text) {
       '[redacted]',
     )
     .replace(/\b[A-Za-z0-9+/=_-]{44,}\b/g, '[opaque]')
-    .replace(/<\/?[^>]*>/g, '')
     .replace(/[\x00-\x08\x0B-\x1F\x7F]/g, ' ');
+  return preserveMarkup ? sanitized : sanitized.replace(/<\/?[^>]*>/g, '');
 }
 export function isDateInRange(date, since, before) {
   const value = Date.parse(date);

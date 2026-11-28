@@ -32,6 +32,7 @@ async function identity() {
     './index.mjs',
     './measurement.mjs',
     '../../codex.mjs',
+    '../../workspace-files.mjs',
     '../../evaluator-plugin/index.mjs',
     '../../evaluator-plugin/patch.yaml',
     '../../evaluator-plugin/accounting.mjs',

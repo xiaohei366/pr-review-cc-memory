@@ -69,6 +69,11 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
   await git(repo, ['config', 'user.name', 'Fixture']);
   await git(repo, ['config', 'user.email', 'fixture@example.invalid']);
   await writeFile(join(repo, 'src.js'), 'export const value = 1;\n');
+  for (const name of ['.codex', '.agents']) {
+    await mkdir(join(repo, name));
+    await writeFile(join(repo, name, 'instruction.md'), 'untrusted instructions');
+  }
+  await writeFile(join(repo, 'caller.js'), "export {value} from './src.js';\n");
   await git(repo, ['add', '.']);
   await git(repo, ['commit', '-qm', 'base']);
   const baseSha = (await git(repo, ['rev-parse', 'HEAD'])).trim();
@@ -76,6 +81,9 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
   await git(repo, ['add', '.']);
   await git(repo, ['commit', '-qm', 'pre-review']);
   const headSha = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+  await writeFile(join(repo, 'later-fix.js'), 'post-review information');
+  await git(repo, ['add', '.']);
+  await git(repo, ['commit', '-qm', 'later fix']);
   const probe = { baseSha, headSha },
     diff = { paths: ['src.js'] };
   const inspection = {
@@ -124,8 +132,12 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
     'import {benchmark} from ' + JSON.stringify(benchmarkURL) + ';',
     'import {solver} from ' + JSON.stringify(solverURL) + ';',
     "export const inject=['evaluator']; export function apply(ctx){",
-    "ctx.evaluator.register('benchmark','replay-fixture',v=>v,c=>benchmark(c,async ({prompt})=>{assert.ok(prompt.includes('private-truth'));return {decisions:[{index:0,classification:'matched',labelId:'private-truth',reason:'direct match'}]};}));",
-    "ctx.evaluator.register('solver','skill-fixture',v=>v,c=>solver(c,async ({prompt,cwd})=>{assert.ok(!prompt.includes('private-truth'));assert.ok(prompt.includes('export const value = 0;')); assert.equal((await readFile(join(cwd,'src.js'),'utf8')).trim(),'export const value = 1;'); await assert.rejects(access(join(cwd,'.git'))); return { findings:[{file:'src.js',line:1,severity:'Important',problem:'unexpected zero',evidence:'value changed to zero',ruleId:'check-one'}] };})); }",
+    "ctx.evaluator.register('benchmark','replay-fixture',v=>v,c=>benchmark(c,async ({prompt,allowReadOnlyTools})=>{assert.ok(!allowReadOnlyTools);assert.ok(prompt.includes('private-truth'));return {decisions:[{index:0,classification:'matched',labelId:'private-truth',reason:'direct match'}]};}));",
+    "ctx.evaluator.register('solver','skill-fixture',v=>v,c=>solver(c,async ({prompt,cwd,allowReadOnlyTools})=>{",
+    "assert.equal(allowReadOnlyTools,true); assert.ok(!prompt.includes('private-truth')); assert.ok(prompt.includes('export const value = 0;'));",
+    "assert.equal((await readFile(join(cwd,'src.js'),'utf8')).trim(),'export const value = 0;');",
+    "await access(join(cwd,'caller.js')); for(const path of ['.git','.agents','.codex','later-fix.js']) await assert.rejects(access(join(cwd,path)));",
+    "return { findings:[{file:'src.js',line:1,severity:'Important',problem:'unexpected zero',evidence:'value changed to zero',ruleId:'check-one'}] };})); }",
   ].join('\n');
   await writeFile(join(dir, 'plugin.mjs'), moduleSource);
   const patchPath = join(dir, 'patch.yaml');
@@ -184,6 +196,7 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
     result.snapshot.records.every(
       (r) =>
         r.solve.observations.suppliedRuleIds.includes('check-one') &&
+        r.solve.observations.headSha === headSha &&
         r.cleanupStatus === 'cleaned',
     ),
   );

@@ -2,6 +2,7 @@ type: object
 additionalProperties: false
 required: [parent, selected, selectedMeasurement, lastMeasurement, decision, feedback, round, accepted]
 properties:
+  organizerStatus: {enum: [null, created, no-change]}
   parent: {type: string}
   selected: {type: string}
   selectedMeasurement: {type: [string, 'null']}

@@ -2,6 +2,18 @@ type: object
 additionalProperties: false
 required: [shards, taskIds, maxRounds, analyzerConcurrency, repositoryPaths]
 properties:
+  maintainerRestorations:
+    type: array
+    default: []
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, path, prefixes, text]
+      properties:
+        id: {type: string, minLength: 1}
+        path: {type: string, pattern: '^references/[a-z0-9]+(?:-[a-z0-9]+)*\.md$'}
+        prefixes: {type: array, minItems: 1, items: {type: string, minLength: 1}}
+        text: {type: string, minLength: 1, maxLength: 16000}
   shards:
     type: array
     minItems: 1

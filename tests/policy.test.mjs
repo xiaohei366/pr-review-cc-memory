@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { agentbenchContract, agentContract, createRuntime, metricSelectorContract } from 'arsi';
-import { stringify } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { applicationDefinition, validateSkill } from '../src/arsi-plugin/application-skill/index.mjs';
 import { analyzerDefinition } from '../src/arsi-plugin/analyzer-cc-memory/index.mjs';
 import { gate } from '../src/arsi-plugin/selector-non-regression/index.mjs';
@@ -24,12 +24,12 @@ test('target enforces skill paths, routing, valid text and size limits', () => {
   assert.throws(() => validateSkill(tree({ ...files, 'references/runtime.md': '### same\n### same\n' })), /Duplicate/);
 });
 
-test('recall and noise have independent gates and size breaks exact ties', () => {
+test('recall and noise gate independently, including equal-quality skill growth', () => {
   const baseline = { recall: 0.5, noise: 1, bytes: 100 };
   const accepts = (changes) => gate(baseline, { ...baseline, ...changes }, 0).accepted;
   assert.equal(accepts({ noise: 0, recall: 0.49 }), false);
   assert.equal(accepts({ noise: 2, recall: 1 }), false);
-  assert.equal(accepts({ bytes: 101 }), false);
+  assert.equal(accepts({ bytes: 101 }), true);
   assert.equal(accepts({ bytes: 99 }), true);
   assert.equal(accepts({ recall: 0.6, bytes: 200 }), true);
 });
@@ -45,6 +45,8 @@ test('native Policy repairs a rejected candidate with rule-only feedback and sto
   for (const plugin of [applicationDefinition, analyzerDefinition]) registry.registerOperation(plugin);
   const stub = (id, contract, execute) => registry.registerOperation({ id, contract, configSchema: { type: 'object' }, create: async () => ({ execute, async dispose() {} }) });
   const analyzed = [], feedback = [], measured = [];
+  let leaveUnchanged = false;
+  let baselineRef = 'private-label-1';
   stub('fixture.agent', agentContract, async ({ cwd, goal }) => {
     if (goal.startsWith('Analyze')) {
       const shard = JSON.parse(await readFile(join(cwd, 'evidence/shard.json'), 'utf8'));
@@ -53,7 +55,12 @@ test('native Policy repairs a rejected candidate with rule-only feedback and sto
       return { proposals: [] };
     }
     const input = JSON.parse(await readFile(join(cwd, 'context/input.json'), 'utf8'));
+    if (leaveUnchanged === true || (leaveUnchanged === 'after-rejection' && input.observations.regressionFeedback)) {
+      assert.deepEqual(input.observations.maintainerRestorations, []);
+      return {edits:[], reason:'The existing rules already cover the fixture.'};
+    }
     assert.equal(input.observations.suggestions.length, 2);
+    if (!leaveUnchanged) assert.equal(input.observations.maintainerRestorations[0].id, 'maintainer:restore:evidence');
     assert.doesNotMatch(await readFile(join(cwd, 'context/measurements.json'), 'utf8'), /private-label/);
     feedback.push(input.observations.regressionFeedback);
     const prior = await readFile(join(cwd, 'candidate/SKILL.md'), 'utf8');
@@ -68,21 +75,49 @@ test('native Policy repairs a rejected candidate with rule-only feedback and sto
   });
   stub('fixture.selector', metricSelectorContract, async ({ candidateMeasurementRef, incumbentMeasurementRef }) => {
     const accepted = measured.length === 3;
-    assert.equal(incumbentMeasurementRef, 'private-label-1');
-    return { accepted, candidateFeasible: accepted, selectedCandidateRef: accepted ? measured.at(-1) : measured[0], reason: accepted ? 'Passed.' : 'Narrow rule test-one.', decisionRef: 'decision-' + measured.length, measurementRef: accepted ? candidateMeasurementRef : incumbentMeasurementRef, metric: 'recall', incumbentValue: 0, candidateValue: 1, selectedValue: accepted ? 1 : 0 };
+    assert.equal(incumbentMeasurementRef, baselineRef);
+    const incumbent = measured[Number(baselineRef.split('-').at(-1)) - 1];
+    return { accepted, candidateFeasible: accepted, selectedCandidateRef: accepted ? measured.at(-1) : incumbent, reason: accepted ? 'Passed.' : 'Narrow rule test-one.', decisionRef: 'decision-' + measured.length, measurementRef: accepted ? candidateMeasurementRef : incumbentMeasurementRef, metric: 'recall', incumbentValue: 0, candidateValue: 1, selectedValue: accepted ? 1 : 0 };
   });
   const directory = join(root, 'seed');
   await mkdir(directory);
   await writeFile(join(directory, 'SKILL.md'), index);
   const recipePath = join(root, 'recipe.yaml');
-  await writeFile(recipePath, stringify({ schemaVersion: 'rsi.recipe/v1', id: 'fixture', application: { plugin: applicationDefinition.id, config: { directory } }, policy: { id: 'policy.cc-memory', config: { taskIds: ['a','b','c'], repositoryPaths: ['code/'], maxRounds: 3, analyzerConcurrency: 2, shards: [{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }] } }, bindings: { agent: { plugin: 'fixture.agent', config: {} }, evaluator: { plugin: 'fixture.evaluator', config: {} }, selector: { plugin: 'fixture.selector', config: {} } }, budget: { operations: 120, elapsedWallMs: 120000 } }));
+  await writeFile(recipePath, stringify({ schemaVersion: 'rsi.recipe/v1', id: 'fixture', application: { plugin: applicationDefinition.id, config: { directory } }, policy: { id: 'policy.cc-memory', config: { taskIds: ['a','b','c'], repositoryPaths: ['code/'], maintainerRestorations: [{id:'maintainer:restore:evidence',path:'references/evidence.md',prefixes:['src/'],text:'### example'}], maxRounds: 3, analyzerConcurrency: 2, shards: [{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }] } }, bindings: { agent: { plugin: 'fixture.agent', config: {} }, evaluator: { plugin: 'fixture.evaluator', config: {} }, selector: { plugin: 'fixture.selector', config: {} } }, budget: { operations: 120, elapsedWallMs: 120000 } }));
   const run = await runtime.manager.run(recipePath, { id: 'repair' });
   assert.equal(run.output.rounds, 2);
   assert.equal(run.output.accepted, true);
+  assert.equal(run.output.organizerStatus, 'created');
   assert.equal(run.output.candidateRef, measured[2]);
   assert.equal(run.output.incumbentRef, measured[0]);
   assert.deepEqual(feedback, ['', 'Narrow rule test-one.']);
   assert.deepEqual(analyzed.sort(), ['a','b']);
   assert.equal((await runtime.manager.facts.read('candidates', measured[2])).parentRef, measured[1]);
   assert.ok((await runtime.manager.facts.list('instances')).every(i => i.status === 'released'));
+  leaveUnchanged = true;
+  const plain = parse(await readFile(recipePath, 'utf8'));
+  delete plain.policy.config.maintainerRestorations;
+  await writeFile(recipePath, stringify(plain));
+  const unchanged = await runtime.manager.run(recipePath, {id: 'unchanged'});
+  assert.equal(unchanged.output.accepted, false);
+  assert.equal(unchanged.output.organizerStatus, 'no-change');
+  assert.equal(unchanged.output.lastMeasurementRef, null);
+  leaveUnchanged = 'after-rejection';
+  baselineRef = 'private-label-' + (measured.length + 1);
+  const stopped = await runtime.manager.run(recipePath, {id:'rejected-then-unchanged'});
+  assert.equal(stopped.output.rounds,2);
+  assert.equal(stopped.output.accepted,false);
+  assert.equal(stopped.output.organizerStatus,'no-change');
+  assert.ok(stopped.output.lastMeasurementRef);
+  assert.ok(stopped.output.decisionRef);
+  assert.equal(stopped.output.measurementRef,baselineRef);
+  leaveUnchanged = 'never';
+  baselineRef = 'private-label-' + (measured.length + 1);
+  plain.policy.config.maxRounds=1;
+  await writeFile(recipePath,stringify(plain));
+  const rejected=await runtime.manager.run(recipePath,{id:'rejection-at-limit'});
+  assert.equal(rejected.output.accepted,false);
+  assert.equal(rejected.output.organizerStatus,'created');
+  assert.ok(rejected.output.decisionRef);
+  assert.equal(rejected.output.measurementRef,baselineRef);
 });

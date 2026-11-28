@@ -9,9 +9,25 @@ import {
   publishSkill,
   updateBranch,
 } from '../scripts/hub-git.mjs';
-import { readSelection } from '../scripts/selection.mjs';
+import { advancesWatermark, latestCutoff, organizerStatus, readSelection } from '../scripts/selection.mjs';
+
+test('publishing a prepared historical comparison preserves a later ingestion cutoff', () => {
+  assert.equal(latestCutoff('2026-11-19', '2026-11-15'), '2026-11-19');
+  assert.equal(latestCutoff('2026-11-19', '2026-11-20'), '2026-11-20');
+  assert.equal(latestCutoff('2026-11-19', undefined), '2026-11-19');
+});
+import { restoreSeedTopic, verifyRestorations } from '../scripts/restore-seed-topic.mjs';
+import { fileURLToPath } from 'node:url';
 
 test('watermark eligibility requires a successful completed comparison or a successful no-change round', async () => {
+  for (const [accepted, status, expect] of [[true,'created',true],[false,'no-change',true],[false,'created',false],[false,null,false]]) {
+    assert.equal(advancesWatermark(true, {accepted, organizerStatus:status}), expect);
+    assert.equal(advancesWatermark(false, {accepted, organizerStatus:status}), false);
+  }
+  const legacy = {id:'old', output:{accepted:false}};
+  const recorded = status => ({experimentId:'old',pluginId:'proposer.agent',status:'succeeded',output:{status},startedAt:status==='created'?'a':'b'});
+  assert.equal(await organizerStatus(legacy,{list: async()=>[recorded('no-change'),recorded('created')]}),'no-change');
+  assert.equal(await organizerStatus(legacy,{list: async()=>[]}),null);
   const measured = {
     experimentId: 'experiment',
     status: 'succeeded',
@@ -54,6 +70,16 @@ test('watermark eligibility requires a successful completed comparison or a succ
   });
   refs.set('trial', measured);
   assert.deepEqual((await readSelection(record, facts)).last, { recall: 0.5 });
+});
+
+test('explicit seed restoration verifies wording, original topic and effective route prefixes in the selected tree', async () => {
+  const request=await restoreSeedTopic(fileURLToPath(new URL('../skills/team-pr-review',import.meta.url)), 'evidence');
+  assert.match(request.text,/^### reported-outcome$/m);
+  const file=(path,text)=>({path,base64:Buffer.from(text).toString('base64')});
+  const candidate=(text,prefixes)=>[file(request.path,text),file('SKILL.md', prefixes.map(p=>'`'+p+'` [Evidence]('+request.path+')').join('\n'))];
+  assert.deepEqual(verifyRestorations([request],candidate(request.text,request.prefixes)),[{path:request.path,contentRetained:true,routesRetained:true}]);
+  assert.equal(verifyRestorations([request],candidate('### reported-outcome',request.prefixes))[0].contentRetained,false);
+  assert.equal(verifyRestorations([request],candidate(request.text,request.prefixes.slice(1)))[0].routesRetained,false);
 });
 
 test('skill publications preserve unrelated blobs and reuse the current PR head', async (t) => {

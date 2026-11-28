@@ -123,7 +123,7 @@ export function benchmark(config, ask = codexJson) {
         input: {
           id: item.id,
           prompt: 'Review the pre-fix change.',
-          payload: { baseSha: item.baseSha, ...diff },
+          payload: { baseSha: item.baseSha, headSha: item.headSha, ...diff },
         },
         verification: { labels: item.labels },
         solveEnv: { workdir: '.', image: null, initialFiles: [], runtime: [] },

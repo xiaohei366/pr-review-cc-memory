@@ -143,7 +143,7 @@ function validate(labels, inputs, repairs) {
   }
   return out;
 }
-export function replayGroup(labels) {
+export function replayGroup(labels, requireConfirmed = false) {
   const groups = new Map();
   for (const l of labels) {
     if (!groups.has(l.reviewSha)) groups.set(l.reviewSha, []);
@@ -153,7 +153,7 @@ export function replayGroup(labels) {
   // the most actionable thread roots; preserve chronological input order on ties.
   const count = (g) => g.filter((x) => x.kind !== 'non_actionable').length;
   return (
-    [...groups.values()].sort(
+    [...groups.values()].filter(group => !requireConfirmed || group.some(l => l.kind === 'confirmed_fix')).sort(
       (a, b) => count(b) - count(a) || b.length - a.length,
     )[0] ?? []
   );
@@ -312,11 +312,11 @@ export async function collect(v) {
       return;
     }
     const labels = await classify(v.repo, out, github, pr);
-    const group = replayGroup(labels);
+    const group = replayGroup(labels, v['require-confirmed']);
     if (!group.some((l) => l.kind !== 'non_actionable')) {
       if (pinned)
         throw new Error(
-          'No actionable review signal for pinned PR #' + pr.number,
+          (v['require-confirmed'] ? 'No confirmed fix' : 'No actionable review signal') + ' for pinned PR #' + pr.number,
         );
       return;
     }
@@ -443,6 +443,7 @@ if (isMain(import.meta.url)) {
       'state-dir',
     ].map((k) => [k, { type: 'string' }]),
   );
+  options['require-confirmed'] = { type: 'boolean' };
   const { values } = parseArgs({ options });
   if (!values.repo) throw new Error('Expected --repo <local git checkout>.');
   console.log(JSON.stringify(await collect(values)));

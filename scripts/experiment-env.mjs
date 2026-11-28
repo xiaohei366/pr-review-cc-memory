@@ -2,6 +2,17 @@ import { chmod, copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+export function agentBinding(binding, model, effort, platform = process.platform) {
+  const options = [...binding.config.options];
+  for (const [key, value] of [['model', model], ['model_reasoning_effort', effort]]) {
+    const index = options.findIndex(token => token.startsWith(key + '='));
+    if (index < 1 || options[index - 1] !== '-c') throw Error('Missing native model option: ' + key);
+    options[index] = key + '=' + JSON.stringify(value);
+  }
+  if (platform === 'win32') options.push('-c', 'windows.sandbox="unelevated"');
+  return { ...binding, config: { ...binding.config, options } };
+}
+
 const allowed =
   /^(PATH|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT|TMP|TEMP|TMPDIR|LANG|LC_ALL|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|HOMEDRIVE|HOMEPATH|PROGRAMFILES(?:\(X86\))?|PROGRAMDATA)$/i;
 

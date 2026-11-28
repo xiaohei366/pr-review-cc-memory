@@ -13,6 +13,7 @@ import {
   readJson,
 } from '../src/ingest/common.mjs';
 import { defaultModel, defaultEffort } from '../src/codex.mjs';
+import { replayGroup } from '../scripts/collect-github.mjs';
 import {
   allows,
   collectionRoles,
@@ -333,4 +334,11 @@ test('rolling CLI fills the replay window and training shards from distinct hist
     collected.learning.map((p) => p.number),
     [51],
   );
+});
+test('confirmed-only replay picks one pre-fix snapshot and retains its noise examples', () => {
+  const noise = { reviewSha: 'before-fix', kind: 'unacted_critique' };
+  const fix = { reviewSha: 'before-fix', kind: 'confirmed_fix' };
+  const later = { reviewSha: 'later', kind: 'unacted_critique' };
+  assert.deepEqual(replayGroup([later, later, later, noise, fix], true), [noise, fix]);
+  assert.deepEqual(replayGroup([later], true), []);
 });

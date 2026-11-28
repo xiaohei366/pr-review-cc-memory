@@ -1,3 +1,20 @@
+export function advancesWatermark(publish, output) {
+  return publish === true && (output.accepted === true || output.organizerStatus === 'no-change');
+}
+
+export function latestCutoff(previous, current) {
+  if (!previous) return current ?? null;
+  return current && Date.parse(current) > Date.parse(previous) ? current : previous;
+}
+
+export async function organizerStatus(record, facts) {
+  if (record.output.organizerStatus) return record.output.organizerStatus;
+  // Previously saved policies did not expose the final organizer result.
+  const prior = (await facts.list('calls')).filter(c => c.experimentId === record.id && c.pluginId === 'proposer.agent')
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1);
+  return prior?.status === 'succeeded' ? prior.output?.status ?? null : null;
+}
+
 /** A failed or partial replay can never acknowledge the day's learning input. */
 export async function readSelection(record, facts) {
   const out = record.output;

@@ -2,8 +2,21 @@ import assert from 'node:assert/strict';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse } from 'yaml';
 import test from 'node:test';
-import { withExperimentEnv } from '../scripts/experiment-env.mjs';
+import { agentBinding, withExperimentEnv } from '../scripts/experiment-env.mjs';
+
+test('hub binds the chosen model and effort and configures Windows sandbox only on Windows', async () => {
+  const policy=parse(await readFile(new URL('../src/arsi-plugin/policies/cc-memory/policy.yaml',import.meta.url),'utf8'));
+  const base=policy.defaults.bindings.agent;
+  assert(!base.config.options.some(s=>s.includes('windows.sandbox')));
+  for(const platform of ['linux','win32']){
+    const options=agentBinding(base,'test-model','medium',platform).config.options;
+    assert(options.includes('model="test-model"') && options.includes('model_reasoning_effort="medium"'));
+    assert.equal(options.includes('windows.sandbox="unelevated"'),platform==='win32');
+    assert(options.includes('web_search="disabled"'));
+  }
+});
 
 test('the run receives an isolated Codex profile and drops inherited GitHub credentials even on failure', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'cc-memory-env-test-'));

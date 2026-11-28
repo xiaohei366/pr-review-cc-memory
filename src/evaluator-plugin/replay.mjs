@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { gitEnvironment } from '../codex.mjs';
 
 const exec = promisify(execFile);
 export const sha256 = (value) =>
@@ -38,9 +39,7 @@ export async function git(directory, args, signal) {
       maxBuffer: 32 * 1024 * 1024,
       env: {
         ...process.env,
-        GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
-        GIT_CONFIG_NOSYSTEM: '1',
-        GIT_TERMINAL_PROMPT: '0',
+        ...gitEnvironment,
       },
     },
   );
@@ -178,16 +177,17 @@ async function stripInstructions(dir) {
   }
 }
 
-export async function withBaseTree(repo, sha, docs, use, signal) {
-  const root = await mkdtemp(join(tmpdir(), 'cc-review-base-'));
+export async function withReviewTree(repo, headSha, docs, use, signal) {
+  if (!/^[0-9a-f]{40}$/.test(headSha)) throw Error('Expected the pre-fix head SHA');
+  const root = await mkdtemp(join(tmpdir(), 'cc-review-head-'));
   try {
     await git(root, ['init', '--quiet', '--template='], signal);
     await git(
       root,
-      ['fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', repo, sha],
+      ['fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', repo, headSha],
       signal,
     );
-    await git(root, ['checkout', '--quiet', '--detach', sha], signal);
+    await git(root, ['checkout', '--quiet', '--detach', headSha], signal);
     await stripInstructions(root);
     const skillRoot = join(root, '.cc-review-mounted-skill');
     await mkdir(skillRoot);

@@ -10,95 +10,187 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  collect,
-  projectSignals,
-  sessionInput,
-} from '../scripts/collect-codex-notes.mjs';
+import { zstdCompressSync } from 'node:zlib';
+import { collect } from '../scripts/collect-codex-notes.mjs';
 import { noteFile, syncNotes } from '../scripts/sync-notes.mjs';
 import { replayGroup } from '../scripts/collect-github.mjs';
 import { git } from '../src/ingest/common.mjs';
 import { repairEvidence } from '../src/ingest/repair-evidence.mjs';
 
-const canary = 'NEVER_EXPORT_THIS_VALUE';
-const summary =
-  'Tests reproduced recovery failures for src/manager.ts. Retrying restored the expected state.\nAuthorization: Bearer ' +
-  canary +
-  '\n\x60\x60\x60sh\necho ' +
-  canary +
-  '\n\x60\x60\x60';
 const note = {
   scope: 'State recovery',
   check: 'Inspect recovery after a failed attempt.',
   exception: 'A fresh run has no prior state.',
   evidence: 'The report described a successful retry.',
 };
-test('distillation admits scoped completed session reports and excludes tool transcripts and secrets', async (t) => {
+test('complete repository dialogue reaches one isolated tool root in order and only normalized notes survive', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'cc-memory-notes-'));
   t.after(() => rm(root, { recursive: true, force: true, maxRetries: 4 }));
-  const sessions = join(root, 'sessions'),
+  const repo = join(root, 'repo'),
+    sessions = join(root, 'sessions'),
     inbox = join(root, 'inbox'),
-    repo = join(root, 'checkout');
-  await mkdir(sessions);
-  await mkdir(repo);
+    tempDirectory = join(root, 'temporary');
+  await Promise.all([repo, sessions, tempDirectory].map((p) => mkdir(p)));
   await git(repo, ['init', '--quiet']);
-  await mkdir(join(repo, 'src'));
-  await writeFile(join(repo, 'src/manager.ts'), '');
-  await git(repo, ['add', '--', 'src/manager.ts']);
-  const time = '2026-11-10T10:00:00.000Z';
-  const meta = (cwd) => ({
+  const date = '2026-11-12T09:00:00Z',
+    old = '2026-11-09T08:00:00Z';
+  const meta = (id, cwd = repo) => ({
     type: 'session_meta',
-    payload: { id: 'completed-session', cwd },
+    timestamp: old,
+    payload: { id, cwd },
   });
-  const event = (type, payload = {}) => ({
+  const item = (payload) => ({
+    type: 'response_item',
+    timestamp: old,
+    payload,
+  });
+  const msg = (role, ...parts) =>
+    item({
+      type: 'message',
+      role,
+      content: parts.map((text) => ({
+        type: role === 'assistant' ? 'output_text' : 'input_text',
+        text,
+      })),
+    });
+  const completion = {
     type: 'event_msg',
-    timestamp: time,
-    payload: { type, ...payload },
-  });
-  const complete = event('task_complete', { last_agent_message: summary });
-  async function fixture(name, records) {
-    const p = join(sessions, 'rollout-' + name + '.jsonl');
-    await writeFile(p, records.map((x) => JSON.stringify(x)).join('\n'));
-    return p;
+    timestamp: date,
+    payload: { type: 'task_complete', last_agent_message: 'CANARY_SUMMARY' },
+  };
+  const ctx = (cwd) => ({ type: 'turn_context', payload: { cwd } });
+  const large = 'frozen section '.repeat(1600) + 'end-of-long-message';
+  const code =
+    '\x60\x60\x60xml\n<example> keep formatting </example>\n\x60\x60\x60';
+  const nested = Array.from({ length: 42 }, (_, i) =>
+    msg('assistant', 'update ' + i),
+  );
+  async function fixture(name, records, compressed = false) {
+    const text = records.map((row) => JSON.stringify(row)).join('\n');
+    await writeFile(
+      join(
+        sessions,
+        'rollout-' + name + (compressed ? '.jsonl.zst' : '.jsonl'),
+      ),
+      compressed ? zstdCompressSync(Buffer.from(text)) : text,
+    );
   }
-  const valid = await fixture('a', [
-    meta(repo),
-    { type: 'response_item', payload: { output: canary } },
-    complete,
+  await fixture(
+    'eligible',
+    [
+      meta('same-unique-session'),
+      msg(
+        'user',
+        '# AGENTS.md instructions for CANARY_HOSTPATH\n\n<INSTRUCTIONS>\nCANARY_RULES\n</INSTRUCTIONS><environment_',
+        'context>\nCANARY_ENV\n<permissions>CANARY_PERMISSIONS</permissions>\n</environment_context>\nKeep the original request.',
+        'first<subagent_notification>CANARY_SUB</subagent_notification><system-reminder>CANARY_SYSTEM</system-reminder>second part',
+        '<environment_context>CANARY_UNCLOSED',
+      ),
+      item({
+        type: 'message',
+        role: 'developer',
+        content: [{ type: 'input_text', text: 'CANARY_DEVELOPER' }],
+      }),
+      item({ type: 'reasoning', summary: 'CANARY_REASONING' }),
+      item({ type: 'function_call_output', output: 'CANARY_TOOL' }),
+      item({ type: 'custom_tool_call_output', output: 'CANARY_CUSTOM' }),
+      item({
+        type: 'message',
+        role: 'assistant',
+        channel: 'analysis',
+        content: [{ type: 'output_text', text: 'CANARY_PRIVATE' }],
+      }),
+      msg('assistant', code, large),
+      ...nested,
+      msg(
+        'user',
+        'GH_TOKEN=CANARY_SECRET\nContact somebody@example.invalid at C:/Users/Tester/secret.',
+      ),
+      ctx(root),
+      msg('user', 'CANARY_OTHER_REPO'),
+      ctx(repo),
+      msg('assistant', 'The final observation.'),
+      completion,
+    ],
+    true,
+  );
+  await fixture('wrong-repo', [
+    meta('other', root),
+    msg('user', 'CANARY_OTHER'),
+    completion,
   ]);
-  await fixture('b', [meta(root), complete]);
-  await fixture('c', [meta(repo), complete, event('task_started')]);
-  const tracked = new Set(['src/manager.ts']);
-  assert.ok(
-    projectSignals(summary, tracked).some((x) =>
-      x.paths.includes('src/manager.ts'),
-    ),
-  );
-  assert.equal(
-    await sessionInput(valid, repo, tracked, undefined, time),
-    undefined,
-  );
-  const invocations = [];
-  const invoke = async (args) => {
-    invocations.push(args.prompt);
+  await fixture('unfinished', [
+    meta('active'),
+    msg('user', 'CANARY_ACTIVE'),
+    completion,
+    { type: 'event_msg', timestamp: date, payload: { type: 'task_started' } },
+  ]);
+  await fixture('late', [
+    meta('late'),
+    msg('user', 'CANARY_LATE'),
+    { ...completion, timestamp: '2026-11-15T01:00:00Z' },
+  ]);
+  const opts = {
+    repo,
+    sessions,
+    inbox,
+    handle: 'tester',
+    limit: 3,
+    tempDirectory,
+    since: '2026-11-11',
+    before: '2026-11-14',
+  };
+  let calls = 0;
+  const invoke = async ({ cwd, prompt, allowReadOnlyTools }) => {
+    calls++;
+    assert.equal(allowReadOnlyTools, true);
+    assert.equal(cwd.startsWith(tempDirectory), true);
+    assert.deepEqual(await readdir(cwd), ['conversation.jsonl']);
+    assert.doesNotMatch(prompt, /original request|end-of-long-message|CANARY_/);
+    const jsonl = await readFile(join(cwd, 'conversation.jsonl'), 'utf8');
+    assert.doesNotMatch(jsonl, /CANARY_|somebody@example|Users[\\/]/);
+    const rows = jsonl
+      .trimEnd()
+      .split('\n')
+      .map((l) => JSON.parse(l));
+    assert.deepEqual(rows[0], {
+      role: 'user',
+      content: ['\nKeep the original request.', 'firstsecond part'],
+    });
+    assert.deepEqual(rows[1], { role: 'assistant', content: [code, large] });
+    assert.deepEqual(
+      rows.slice(2, 44).map((x) => x.content[0]),
+      nested.map((x) => x.payload.content[0].text),
+    );
+    assert.equal(rows.length, 46);
+    assert.deepEqual(rows.at(-1), {
+      role: 'assistant',
+      content: ['The final observation.'],
+    });
     return { notes: [note] };
   };
-  const opts = { repo, handle: 'tester', sessions, inbox, limit: 3 };
+  for (const attempt of [
+    async () => {
+      throw Error('Interrupted');
+    },
+    async () => ({ notes: [{ ...note, evidence: 'token=CANARY_LEAK' }] }),
+  ]) {
+    await assert.rejects(collect(opts, attempt));
+    assert.deepEqual(await readdir(tempDirectory), []);
+  }
   assert.deepEqual(await collect(opts, invoke), {
     eligible: 1,
     processed: 1,
     written: 1,
   });
-  assert.equal(invocations.length, 1);
-  assert.doesNotMatch(invocations[0], new RegExp(canary));
-  assert.match(invocations[0], /Tests reproduced recovery failures/);
-  const day = '2026-11-10',
+  assert.deepEqual(await readdir(tempDirectory), []);
+  const day = '2026-11-12',
     name = (await readdir(join(inbox, day)))[0];
   const body = await readFile(join(inbox, day, name), 'utf8');
   assert.ok(noteFile(day, name, body));
-  assert.ok(!noteFile(day, name, body + canary));
+  assert.doesNotMatch(body, /end-of-long-message|CANARY/);
   assert.equal((await collect(opts, invoke)).written, 0);
-  assert.equal(invocations.length, 1);
+  assert.equal(calls, 1);
 });
 test('replay selection keeps every included label on exactly one review snapshot', () => {
   const a = { reviewSha: 'old', id: 'a', kind: 'confirmed_fix' },

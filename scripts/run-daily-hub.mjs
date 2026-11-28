@@ -13,8 +13,10 @@ import {
   publishSkill,
   sourceState,
 } from './hub-git.mjs';
-import { withExperimentEnv } from './experiment-env.mjs';
-import { readSelection } from './selection.mjs';
+import { agentBinding, withExperimentEnv } from './experiment-env.mjs';
+import { advancesWatermark, latestCutoff, organizerStatus, readSelection } from './selection.mjs';
+import { defaultModel, defaultEffort } from '../src/codex.mjs';
+import { restoreSeedTopic, verifyRestorations } from './restore-seed-topic.mjs';
 import { collectionRoles, loadRoles, reserve, saveRoles } from './pr-roles.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
@@ -36,8 +38,9 @@ const { values: o } = parseArgs({
       'state-dir',
       'team-ref',
       'repeat-of',
+      'restore-seed-topic',
     ].map((k) => [k, { type: 'string' }]),
-    ...['prepared', 'publish', 'resume', 'pull-team'].map((k) => [
+    ...['prepared', 'publish', 'resume', 'pull-team', 'require-confirmed'].map((k) => [
       k,
       { type: 'boolean' },
     ]),
@@ -112,6 +115,7 @@ async function main() {
       '--state-dir',
       stateDir,
     ];
+    if (o['require-confirmed']) args.push('--require-confirmed');
     for (const [flag, value] of [
       ['pins', o.pins],
       ['training-pins', o['training-pins']],
@@ -128,7 +132,9 @@ async function main() {
   }
   const { teamSha, notes } = await normalizedNotes(),
     githubShards = await json(join(input, 'github-shards.json'));
-  const inputs = [...notes, ...githubShards];
+  const restoration = o['restore-seed-topic'] ? await restoreSeedTopic(seed, o['restore-seed-topic']) : null;
+  const manual = restoration ? [{id: restoration.id, text: JSON.stringify(restoration)}] : [];
+  const inputs = [...notes, ...githubShards, ...manual];
   if (
     inputs.some(
       (s) => typeof s.id !== 'string' || typeof s.text !== 'string',
@@ -162,8 +168,19 @@ async function main() {
     metadata = await json(join(input, 'collection.json'));
   if (held.cases.length !== 3)
     throw Error('The daily held-out cohort must contain three cases');
-  const id =
+  if (o['require-confirmed'] && held.cases.some(c => !c.labels.some(l => l.kind === 'confirmed_fix')))
+    throw Error('Every held-out PR must have a confirmed fix');
+  let id =
     o.id ?? 'cc-memory-' + digest([o.target, shards, held]).slice(0, 16);
+  if (!o.id) {
+    const original = id;
+    let attempt = 1;
+    let prior;
+    while ((prior = await optional(join(stateDir, 'runs', id, 'result.json'))) &&
+      prior.accepted === false && prior.organizerStatus === 'created') {
+      id = original + '-retry-' + (++attempt);
+    }
+  }
   if (!/^[a-zA-Z0-9][\w-]{0,100}$/.test(id))
     throw Error('Invalid experiment ID');
   const dir = join(stateDir, 'runs', id);
@@ -178,8 +195,10 @@ async function main() {
   if (plan && plan.inputDigest !== inputDigest)
     throw Error('Run ID belongs to different inputs');
   const frozenCollection = await optional(join(dir, 'collection.json'));
-  const prRoles = collectionRoles(frozenCollection ?? metadata, held, shards.map(s => s.id), o.target);
+  const prRoles = collectionRoles(frozenCollection ?? metadata, held, shards.filter(s => s.id !== restoration?.id).map(s => s.id), o.target);
   const reserved = reserve(roles, prRoles);
+  const maintainerRestorations = restoration && shards.some(s => s.id === restoration.id) ? [restoration] : [];
+  const solver = plan?.solver ?? {model: defaultModel, effort: defaultEffort};
   const skillDir = join(dir, 'incumbent');
   if (!plan) {
     await materializeIncumbent(source, skillDir, seed);
@@ -206,7 +225,9 @@ async function main() {
     const repositoryPaths = [
       ...new Set(currentPaths.map((p) => p.split('/').slice(0, 3).join('/'))),
     ].sort();
-    Object.assign(recipe.policy.config, { shards, taskIds, repositoryPaths });
+    Object.assign(recipe.policy.config, { shards, taskIds, repositoryPaths, maintainerRestorations });
+    const policy = parse(await readFile(join(extension, 'policies/cc-memory/policy.yaml'), 'utf8'));
+    recipe.bindings.agent = agentBinding(policy.defaults.bindings.agent, solver.model, solver.effort);
     Object.assign(recipe.bindings.evaluator.config, {
       manifestPath: join(dir, 'replay.json'),
       repositoryPath: local,
@@ -224,6 +245,7 @@ async function main() {
       inputDigest,
       target: o.target,
       prRoles,
+      solver,
     });
   }
   // Even an interrupted or unpublished run can expose its inputs to a model.
@@ -253,13 +275,13 @@ async function main() {
             id,
             ...(record ? ['--resume'] : []),
           ],
-          { cwd: project, env, stdio: 'inherit', timeout: 7 * 3600000 },
+          { cwd: project, env: {...env, CC_MEMORY_MODEL: solver.model, CC_MEMORY_EFFORT: solver.effort}, stdio: 'inherit', timeout: 7 * 3600000 },
         ),
       );
     }
     record = await runtime.manager.get(id);
-    const out = record.output;
     const measured = await readSelection(record, runtime.manager.facts);
+    const out = {...record.output, organizerStatus: await organizerStatus(record, runtime.manager.facts)};
     const result = {
       experimentId: id,
       target: o.target,
@@ -277,7 +299,10 @@ async function main() {
     result.artifactRef = fact.artifactRef;
     const tree = await runtime.manager.artifacts.readJson(fact.artifactRef);
     if (tree.kind !== 'file-tree') throw Error('Invalid candidate snapshot');
+    if (maintainerRestorations.length) result.restorations = verifyRestorations(maintainerRestorations, tree.files);
     await atomicJson(join(dir, 'result.json'), result);
+    if ((out.accepted || out.organizerStatus === 'no-change') && result.restorations?.some(r => !r.contentRetained || !r.routesRetained))
+      throw Error('Selected skill did not satisfy the explicit maintainer restoration. Inspect result.json before publication.');
     if (out.accepted && o.publish) {
       const previously = await optional(join(dir, 'publication.json'));
       if (previously) result.publication = previously;
@@ -325,17 +350,13 @@ async function main() {
       }
       await atomicJson(join(dir, 'result.json'), result);
     }
-    if (o.publish) {
+    if (advancesWatermark(o.publish, out)) {
       for (const shard of shards) consumed.add(digest(shard));
       await atomicJson(checkpoint, {
         lastRun: id,
         teamSha,
-        mergeCutoff:
-          metadata.trainingBefore ??
-          metadata.before ??
-          o['training-before'] ??
-          o.before ??
-          null,
+        mergeCutoff: latestCutoff(watermark?.mergeCutoff,
+          metadata.trainingBefore ?? metadata.before ?? o['training-before'] ?? o.before),
         consumed: [...consumed],
       });
     }

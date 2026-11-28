@@ -27,8 +27,15 @@ try {
     const cohort = [];
     for (const item of items.items) {
       const record = await artifacts.readJson(item.details.artifactRef);
-      const { hits, confirmed, noise } = record.verdict.details;
-      cohort.push({ pr: item.id, hits, confirmed, noise });
+      const { hits, confirmed, noise, duplicates, unacted, unsupported } = record.verdict.details;
+      const { headSha, mounted, citedRuleIds, workspaceCalls } = record.solve.observations;
+      const toolCounts = {};
+      for (const call of workspaceCalls ?? []) {
+        if (call.ok && ['list_files', 'read_file', 'search_text'].includes(call.tool))
+          toolCounts[call.tool] = (toolCounts[call.tool] ?? 0) + 1;
+      }
+      cohort.push({ pr: item.id, hits, confirmed, noise, duplicates, unacted, unsupported,
+        headSha, mounted, citedRuleIds, successfulWorkspaceToolCalls: workspaceCalls && toolCounts });
     }
     measurements.push({
       ref: m.ref,

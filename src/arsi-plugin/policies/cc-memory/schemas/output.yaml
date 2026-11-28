@@ -2,6 +2,7 @@ type: object
 additionalProperties: false
 required: [candidateRef, incumbentRef, baselineMeasurementRef, measurementRef, lastMeasurementRef, decisionRef, accepted, rounds]
 properties:
+  organizerStatus: {enum: [null, created, no-change]}
   candidateRef: {type: string}
   incumbentRef: {type: string}
   baselineMeasurementRef: {type: string}
