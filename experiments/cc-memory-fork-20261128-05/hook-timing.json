@@ -1,0 +1,98 @@
+{
+  "schema": "cc-memory.pre-push-timing/v1",
+  "date": "2026-11-28",
+  "unit": "ms",
+  "procedure": "Nine paired empty Git, real pre-push trigger, and cooldown invocations against temporary local repositories. Each trigger started a new Node worker. Git Trace2 child_exit.t_rel measures the registered hook. CLI timings include Git startup. Incremental values are paired differences and can be negative due to scheduling jitter.",
+  "windows": {
+    "git": "2.54.0.windows.1",
+    "node": "24.16.0",
+    "mode": "named",
+    "samples": 9,
+    "gitOnly": {
+      "min": 82,
+      "median": 98,
+      "max": 126
+    },
+    "trigger": {
+      "min": 129,
+      "median": 148,
+      "max": 210
+    },
+    "cooldown": {
+      "min": 120,
+      "median": 138,
+      "max": 175
+    },
+    "incrementalTrigger": {
+      "min": 9,
+      "median": 53,
+      "max": 95
+    },
+    "incrementalCooldown": {
+      "min": 9,
+      "median": 45,
+      "max": 77
+    },
+    "gitTraceHookTrigger": {
+      "min": 48,
+      "median": 57,
+      "max": 63
+    },
+    "gitTraceHookCooldown": {
+      "min": 33,
+      "median": 39,
+      "max": 47
+    },
+    "backgroundWorkerStart": {
+      "min": 260,
+      "median": 294,
+      "max": 392
+    }
+  },
+  "linuxWsl": {
+    "git": "2.53.0",
+    "node": "22.22.1",
+    "mode": "directory",
+    "samples": 9,
+    "gitOnly": {
+      "min": 2,
+      "median": 4,
+      "max": 5
+    },
+    "trigger": {
+      "min": 3,
+      "median": 3,
+      "max": 5
+    },
+    "cooldown": {
+      "min": 5,
+      "median": 6,
+      "max": 7
+    },
+    "incrementalTrigger": {
+      "min": -1,
+      "median": -1,
+      "max": 1
+    },
+    "incrementalCooldown": {
+      "min": 0,
+      "median": 3,
+      "max": 3
+    },
+    "gitTraceHookTrigger": {
+      "min": 1,
+      "median": 1,
+      "max": 1
+    },
+    "gitTraceHookCooldown": {
+      "min": 3,
+      "median": 3,
+      "max": 4
+    },
+    "backgroundWorkerStart": {
+      "min": 182,
+      "median": 187,
+      "max": 223
+    }
+  }
+}

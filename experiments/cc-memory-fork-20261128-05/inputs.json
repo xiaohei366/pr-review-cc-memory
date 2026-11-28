@@ -1,0 +1,166 @@
+{
+  "schemaVersion": "cc-memory.experiment-inputs/v1",
+  "experiment": "cc-memory-fork-20261128-05",
+  "hashes": {
+    "algorithm": "SHA-256",
+    "frozenCollection": "ea184f72fe1faf2ccf56556f4a694923a21c8025c06c87f9a9d890876de99bb1",
+    "frozenReplayManifest": "b147274c88af64d1e32120beed5a034d8bb4d5bae201ad67939d1fad6c7b8f03",
+    "frozenRecipe": "eae95f75225bc217e6d3125c2fad03360b1c25de844a462c856127eb7551a572",
+    "hubInputDigest": "3fb43c836c2a0847a6e1ec1cf72675beb30fe80b942a08b253e6b447b47e853e"
+  },
+  "scoringProtocol": "historical-label-match/v2",
+  "reviewProtocol": "arsi-review-skill/v1",
+  "heldOutRepository": "ARSI-LAB/ARSI",
+  "replayBefore": "2026-11-28T00:00:00Z",
+  "githubTrainingBefore": "2026-11-20T03:59:22Z",
+  "cohort": [
+    {
+      "number": 44,
+      "mergedAt": "2026-11-20T10:42:03Z",
+      "baseSha": "ff30cc544ec6d431c7bcddf47b6583daebec09b2",
+      "reviewedHeadSha": "b76086ef47e7d51e93f9b2dafe4695ecffcfe8e9",
+      "mergedCommitSha": "175cdfd6209cb0d534e982b31e4aa344ef412b6c",
+      "classifierRubric": "review-outcome/v3",
+      "inlineCommentsIncludingReplies": 10,
+      "publicRootCount": 5,
+      "representedRootCount": 5,
+      "labelsAtReviewedHead": {
+        "confirmed_fix": 3,
+        "unacted_critique": 1,
+        "non_actionable": 1
+      },
+      "publicRoots": [
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/44#discussion_r4623665056",
+          "inFrozenReplay": true
+        },
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/44#discussion_r4626200954",
+          "inFrozenReplay": true
+        },
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/44#discussion_r4626223400",
+          "inFrozenReplay": true
+        },
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/44#discussion_r4626341416",
+          "inFrozenReplay": true
+        },
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/44#discussion_r4626349560",
+          "inFrozenReplay": true
+        }
+      ],
+      "classifierBatchesAtReviewedHead": [
+        {
+          "files": 22,
+          "promptBytes": 138493,
+          "promptSha256": "db0538299beb9e535a0797e82bcb6f31ad9a5a7b1894dc8c06c05a4ab39511ab"
+        },
+        {
+          "files": 22,
+          "promptBytes": 130991,
+          "promptSha256": "45d3ce0ab816203404fae96f39084d157f8c2640b94d5c51f3ac2434fae64dd0"
+        },
+        {
+          "files": 3,
+          "promptBytes": 55657,
+          "promptSha256": "59867ba51ccdfc8a3c63b09c5fa6e03c433b554b5622a9befaab50422a217d3e"
+        }
+      ]
+    },
+    {
+      "number": 88,
+      "mergedAt": "2026-11-25T08:13:53Z",
+      "baseSha": "1a28c1f7599d4c2095c84ff63c0f703f6225715f",
+      "reviewedHeadSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+      "mergedCommitSha": "7688f27886d627a858dfbec7dcc40557af14cd51",
+      "classifierRubric": "review-outcome/v3",
+      "inlineCommentsIncludingReplies": 6,
+      "publicRootCount": 3,
+      "representedRootCount": 2,
+      "labelsAtReviewedHead": {
+        "confirmed_fix": 1,
+        "unacted_critique": 0,
+        "non_actionable": 1
+      },
+      "publicRoots": [
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/88#discussion_r4691410167",
+          "inFrozenReplay": true
+        },
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/88#discussion_r4691415252",
+          "inFrozenReplay": true
+        },
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/88#discussion_r4691963552",
+          "inFrozenReplay": false
+        }
+      ],
+      "classifierBatchesAtReviewedHead": [
+        {
+          "files": 6,
+          "promptBytes": 14481,
+          "promptSha256": "4bff550df19355c67c418609795e564719f39d53660cde98f3e9bcad332d272c"
+        }
+      ]
+    },
+    {
+      "number": 90,
+      "mergedAt": "2026-11-24T06:20:20Z",
+      "baseSha": "07f2d0a0bb2d1af0b8409f3916576cc8ebc4c925",
+      "reviewedHeadSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+      "mergedCommitSha": "1a28c1f7599d4c2095c84ff63c0f703f6225715f",
+      "classifierRubric": "review-outcome/v2",
+      "inlineCommentsIncludingReplies": 2,
+      "publicRootCount": 1,
+      "representedRootCount": 1,
+      "labelsAtReviewedHead": {
+        "confirmed_fix": 1,
+        "unacted_critique": 0,
+        "non_actionable": 0
+      },
+      "publicRoots": [
+        {
+          "url": "https://github.com/ARSI-LAB/ARSI/pull/90#discussion_r4675160980",
+          "inFrozenReplay": true
+        }
+      ]
+    }
+  ],
+  "learning": {
+    "normalizedCodexShards": 1,
+    "historicalGitHubShards": 0,
+    "shards": [
+      {
+        "source": "completed local Codex session",
+        "sourceCalendarDate": "2026-11-25",
+        "contentBytes": 1522,
+        "normalizedNoteSha256": "29092943cef41e84733140fcbb7a199f551af1f9cf5090559c347129270cd843",
+        "hubShardSha256": "5a1d1132d1f4718906f9aa7084b506b86f2fe1e88c719e2cfd03d3b40bbb58aa",
+        "normalizedGitBlob": "2661431d5961aed58c610b7d0feeb7e3454d765c",
+        "binding": "Frozen recipe, normalized collector output and Git note bytes were identical.",
+        "perSessionFileReadReceipt": {
+          "status": "unavailable",
+          "reason": "A durable read receipt was not recorded during this distillation. Per-session read and page coverage cannot be verified."
+        }
+      }
+    ],
+    "distillationWorkspace": {
+      "evidence": "An offline isolation test verified that the collector provides a complete sanitized conversation in a one-file read-only workspace and retains only normalized notes. The test used a substitute model."
+    },
+    "chronology": "The source day of the Codex note is later than the merge date of two replay PRs and the same calendar day as the third. The GitHub training cutoff applies to historical PR shards. An earlier-than-replay cutoff for this local Codex note cannot be claimed."
+  },
+  "cohortTotals": {
+    "pullRequests": 3,
+    "publicThreads": 9,
+    "representedThreads": 8,
+    "inlineCommentsIncludingReplies": 18,
+    "labelsAtReviewedHead": {
+      "confirmed_fix": 5,
+      "unacted_critique": 1,
+      "non_actionable": 2
+    }
+  }
+}

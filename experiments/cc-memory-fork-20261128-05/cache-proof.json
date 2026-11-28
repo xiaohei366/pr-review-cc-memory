@@ -1,0 +1,85 @@
+{
+  "experimentId": "cc-memory-fork-20261128-05",
+  "selectedMeasurement": "measurement-43f60f45937efe7d480856aac38c66a5ef62b4b3fe8b9bda25dd06ea150be580",
+  "candidateRef": "candidate-d9c7fa31036c0017b745911cd5468729",
+  "artifactRef": "artifact:4a7e5eba9b74f4501693edde5b01926c9aa173dee75822e635047c0bc0647211",
+  "skillDigest": "0a5f8c6632856f4e35c26ebb1ff56dfe03fbf30d167e5ddd8c6e2a67495ea511",
+  "model": "gpt-6.2-sol",
+  "effort": "xhigh",
+  "incumbent": {
+    "comparisonKey": "541d11cfb11192e2b7efff63f30ae676cb2f3d2da7232017c81edbbfb3d7f762",
+    "usage": {
+      "modelCalls": 0,
+      "evaluationRuns": 0
+    },
+    "executed": [],
+    "receipts": [
+      {
+        "attemptId": "b05b94c5-2c79-4063-ba11-e3e4e2a19ee5",
+        "baseSha": "ff30cc544ec6d431c7bcddf47b6583daebec09b2",
+        "cacheHit": true,
+        "cacheKey": "abd5bb7f5285076f87169eb9397bbbb8807e3701f6b244991dbf52fd8b31409b",
+        "headSha": "b76086ef47e7d51e93f9b2dafe4695ecffcfe8e9",
+        "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+        "taskId": "44"
+      },
+      {
+        "attemptId": "2dd5bec6-749d-4e1c-9765-40cdbd2026cf",
+        "baseSha": "1a28c1f7599d4c2095c84ff63c0f703f6225715f",
+        "cacheHit": true,
+        "cacheKey": "42ca9ac87954558667a817372b2896529b29b274eda94cbd122d718b94559848",
+        "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+        "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+        "taskId": "88"
+      },
+      {
+        "attemptId": "0307b851-10fb-40f8-893a-702b356e41a0",
+        "baseSha": "07f2d0a0bb2d1af0b8409f3916576cc8ebc4c925",
+        "cacheHit": true,
+        "cacheKey": "64678a7820b5143bbfb8bd068970f23481353d1509b3a7adc691f85123fe7ec6",
+        "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+        "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+        "taskId": "90"
+      }
+    ]
+  },
+  "rolling": {
+    "comparisonKey": "89c1a414af68aec77871dc0523bb437bad29d31755ea026a3998490fbf350c06",
+    "usage": {
+      "modelCalls": 2,
+      "evaluationRuns": 1
+    },
+    "executed": [
+      "71"
+    ],
+    "receipts": [
+      {
+        "attemptId": "06386172-1010-4dc4-bced-4e72d7158396",
+        "baseSha": "e60ca8b0210909153995eb2a50920ddde8bbd9be",
+        "cacheHit": false,
+        "cacheKey": "f4af72810aa78754e0b0ea2e730c34b388bdc09ac8b3549881b61fca55b1ab0a",
+        "headSha": "7b0c02c2e357a119cc98470c8e045cf5fa2f7d31",
+        "sdkRunId": "7dbdfbc5-62db-48d5-9b7d-de64c806118f",
+        "taskId": "71"
+      },
+      {
+        "attemptId": "2dd5bec6-749d-4e1c-9765-40cdbd2026cf",
+        "baseSha": "1a28c1f7599d4c2095c84ff63c0f703f6225715f",
+        "cacheHit": true,
+        "cacheKey": "42ca9ac87954558667a817372b2896529b29b274eda94cbd122d718b94559848",
+        "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+        "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+        "taskId": "88"
+      },
+      {
+        "attemptId": "0307b851-10fb-40f8-893a-702b356e41a0",
+        "baseSha": "07f2d0a0bb2d1af0b8409f3916576cc8ebc4c925",
+        "cacheHit": true,
+        "cacheKey": "64678a7820b5143bbfb8bd068970f23481353d1509b3a7adc691f85123fe7ec6",
+        "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+        "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+        "taskId": "90"
+      }
+    ]
+  }
+}

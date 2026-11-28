@@ -1,0 +1,718 @@
+{
+  "experimentId": "cc-memory-fork-20261128-05",
+  "target": "xiaohei366/ember-rsi",
+  "parent": "81a95d84fa05ed82537fe3beb3a9fd5b94dc615e",
+  "accepted": true,
+  "baselineMeasurementRef": "measurement-1d4560ef4444c91af42df9920b1fd32413dc7740e942c5dc51855a2aa6e099bc",
+  "candidateRef": "candidate-d9c7fa31036c0017b745911cd5468729",
+  "decisionRef": "artifact:45fc4bfa78f8e21087bae4d9f8a2e5879301c029890da4a0077e03e3c15403b4",
+  "incumbentRef": "candidate-e8bf03b560a1045a0f0734743a14cd1f",
+  "lastMeasurementRef": "measurement-43f60f45937efe7d480856aac38c66a5ef62b4b3fe8b9bda25dd06ea150be580",
+  "measurementRef": "measurement-43f60f45937efe7d480856aac38c66a5ef62b4b3fe8b9bda25dd06ea150be580",
+  "organizerStatus": "created",
+  "rounds": 1,
+  "baseline": {
+    "bytes": 3936,
+    "maxFindingsPerPr": 6,
+    "noise": 0,
+    "recall": 0.4
+  },
+  "selected": {
+    "bytes": 5442,
+    "maxFindingsPerPr": 6,
+    "noise": 0,
+    "recall": 0.4
+  },
+  "last": {
+    "bytes": 5442,
+    "maxFindingsPerPr": 6,
+    "noise": 0,
+    "recall": 0.4
+  },
+  "sources": [
+    "inbox/2026-11-25/maintainer-6f2cb93c93d9b91b.md"
+  ],
+  "cases": [
+    "44",
+    "88",
+    "90"
+  ],
+  "usage": {
+    "evaluationRuns": 3,
+    "modelCalls": 18,
+    "operations": 16
+  },
+  "artifactRef": "artifact:4a7e5eba9b74f4501693edde5b01926c9aa173dee75822e635047c0bc0647211",
+  "unmatchedCount": 16,
+  "publication": {
+    "url": "https://github.com/xiaohei366/ember-rsi/pull/28",
+    "head": "9722c4a7e268999f8b6e9ab22d418c4583adc792"
+  },
+  "measurements": [
+    {
+      "ref": "measurement-1d4560ef4444c91af42df9920b1fd32413dc7740e942c5dc51855a2aa6e099bc",
+      "candidate": "candidate-e8bf03b560a1045a0f0734743a14cd1f",
+      "started": "2026-11-28T09:37:04.228Z",
+      "finished": "2026-11-28T09:41:24.515Z",
+      "comparisonKey": "6993db687ad34adff5656ed0b5f367317e5017d9471c25a1db3f21a2b54b7f95",
+      "metrics": {
+        "bytes": 3936,
+        "maxFindingsPerPr": 6,
+        "noise": 0,
+        "recall": 0.4
+      },
+      "conditions": {
+        "cohortDigest": "b147274c88af64d1e32120beed5a034d8bb4d5bae201ad67939d1fad6c7b8f03",
+        "effort": "xhigh",
+        "implementationDigest": "878cbdf40ca40de292784afc9af09adf08650479134ee681952b9d4fe03b0f7b",
+        "model": "gpt-6.2-sol",
+        "reviewContextDigest": "4b629080a7095eb32562cdcc33b55ee6e7d936b91efeef335c01a9d380708615",
+        "reviewProtocol": "arsi-review-skill/v1",
+        "scoringProtocol": "historical-label-match/v2",
+        "temperature": "native-cli-default"
+      },
+      "provenance": {
+        "cacheHit": false,
+        "caseCount": 3,
+        "cases": [
+          {
+            "attemptId": "f8eef743-2188-4be4-8b92-26c8ad18713b",
+            "baseSha": "ff30cc544ec6d431c7bcddf47b6583daebec09b2",
+            "cacheHit": false,
+            "cacheKey": "1ba13c5d3848acc1da08d4c9a973c9406199e99f8462667ce19b35c22f760d25",
+            "headSha": "b76086ef47e7d51e93f9b2dafe4695ecffcfe8e9",
+            "sdkRunId": "95c07aae-8cac-40a8-867f-b87e7ffd0474",
+            "taskId": "44"
+          },
+          {
+            "attemptId": "5b42c6f7-435e-4707-9975-ad3722a15b8d",
+            "baseSha": "1a28c1f7599d4c2095c84ff63c0f703f6225715f",
+            "cacheHit": false,
+            "cacheKey": "2a1806d0df98121e553a493cb4e7b4a7b839f4876b1445df96866fcd1220fa62",
+            "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+            "sdkRunId": "95c07aae-8cac-40a8-867f-b87e7ffd0474",
+            "taskId": "88"
+          },
+          {
+            "attemptId": "a725a446-735e-42af-b8e6-1de94a4a7af1",
+            "baseSha": "07f2d0a0bb2d1af0b8409f3916576cc8ebc4c925",
+            "cacheHit": false,
+            "cacheKey": "8e450dcabe7d722526e4f025387a9fcc026e33cdc52de3c0fb48aba1b26afce5",
+            "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+            "sdkRunId": "95c07aae-8cac-40a8-867f-b87e7ffd0474",
+            "taskId": "90"
+          }
+        ],
+        "sdkRunId": "95c07aae-8cac-40a8-867f-b87e7ffd0474",
+        "skillDigest": "649f8ab61b082639a81bf0f60dbe340e74d0a150e3833c23052d03d6e65b8dfd"
+      },
+      "ruleAttribution": [
+        {
+          "excessNoise": 0,
+          "matchedFixes": 0,
+          "ruleId": "reported-outcome"
+        }
+      ],
+      "cohort": [
+        {
+          "pr": "44",
+          "hits": 1,
+          "confirmed": 3,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "findingCount": 6,
+          "unmatched": [
+            {
+              "file": "src/plugins/release-gym/service.ts",
+              "line": 255,
+              "summary": "An experiment can start a one-shot holdout after exhausting its evaluation budget. Reserve capacity before the POST can create a promotion."
+            },
+            {
+              "file": "src/plugins/evaluator-gym/service.ts",
+              "line": 118,
+              "summary": "A poll timeout or cancellation can delete a candidate directory while Gym still needs it, causing queued rollouts to fail during recovery."
+            },
+            {
+              "file": "src/plugins/evaluator-gym/service.ts",
+              "line": 102,
+              "summary": "Resuming after a lost submission response can launch a duplicate evaluation. Reconcile the previous submission before sending another POST."
+            },
+            {
+              "file": "src/plugins/evaluator-gym/service.ts",
+              "line": 159,
+              "summary": "A terminal Gym failure can permanently block an in-place resume with the same evaluation settings. Reuse pending submissions and usable results, and handle terminal failures separately."
+            },
+            {
+              "file": "src/plugins/release-gym/service.ts",
+              "line": 408,
+              "summary": "The release gate can promote a candidate whose report covers a different number of holdout attempts than the incumbent's. Require comparable attempted coverage before applying the score delta."
+            }
+          ],
+          "headSha": "b76086ef47e7d51e93f9b2dafe4695ecffcfe8e9",
+          "mounted": [],
+          "loaded": [
+            "SKILL.md",
+            "references/trial-cleanup.md",
+            "references/experiment-recovery.md",
+            "references/evidence.md"
+          ],
+          "trustedGuides": [
+            "AGENTS.md",
+            "docs/users/guides/writing-plugins.md",
+            "docs/users/guides/configuration.md",
+            "docs/users/guides/built-in-components.md",
+            "docs/users/guides/writing-policies.md",
+            "docs/users/concepts/architecture.md",
+            "docs/users/guides/runtime-events.md",
+            "docs/AGENTS.md"
+          ],
+          "citedRuleIds": [
+            "reported-outcome"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "list_files": 6,
+            "read_file": 60,
+            "search_text": 88
+          }
+        },
+        {
+          "pr": "88",
+          "hits": 0,
+          "confirmed": 1,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "findingCount": 6,
+          "unmatched": [
+            {
+              "file": "[opaque].ts",
+              "line": 109,
+              "summary": "Keep unconfirmed and cancelled evaluations on the error path when `returnFailedMeasurement` is enabled. Returning normally makes those samples eligible for replay as successful calls."
+            },
+            {
+              "file": "[opaque].ts",
+              "line": 176,
+              "summary": "Apply the concurrency override to the configuration the SDK actually uses. Callers can request distinct concurrency samples and still benchmark the same workload."
+            },
+            {
+              "file": "web/features/experiments/inference-report.tsx",
+              "line": 114,
+              "summary": "Use the Policy outcome before labeling a candidate as selected. The report currently presents an infeasible incumbent as the delivered configuration."
+            },
+            {
+              "file": "web/features/experiments/candidate-diff.ts",
+              "line": 180,
+              "summary": "Bound the work of the line diff before running it during render. A small text file with many repeated lines can stall the Dashboard when its diff is opened."
+            },
+            {
+              "file": "src/runtime/services/observation.ts",
+              "line": 963,
+              "summary": "Preserve proposal order for batches produced outside loops. A top-level batch loses its recorded positions, so the Dashboard numbers its candidates by reference order."
+            },
+            {
+              "file": "src/index.ts",
+              "line": 38,
+              "summary": "Document `requestEdit` and `agentConfigSchema` in both plugin-writing guides, including the caller's responsibility to validate and commit proposed edits."
+            }
+          ],
+          "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+          "mounted": [],
+          "loaded": [
+            "SKILL.md",
+            "references/evidence.md"
+          ],
+          "trustedGuides": [
+            "AGENTS.md",
+            "docs/users/guides/writing-plugins.md",
+            "docs/users/guides/configuration.md",
+            "docs/users/guides/built-in-components.md",
+            "docs/users/concepts/architecture.md",
+            "docs/users/guides/runtime-events.md"
+          ],
+          "citedRuleIds": [
+            "reported-outcome"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "list_files": 8,
+            "search_text": 36,
+            "read_file": 56
+          }
+        },
+        {
+          "pr": "90",
+          "hits": 1,
+          "confirmed": 1,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "findingCount": 6,
+          "unmatched": [
+            {
+              "file": "src/runtime/policy/executor.ts",
+              "line": 325,
+              "summary": "Resume can mark a pending boundary complete without running the listener that failed or was interrupted."
+            },
+            {
+              "file": "src/runtime/manager/calls.ts",
+              "line": 360,
+              "summary": "A plugin can start after cancellation while the Manager is saving admission metadata."
+            },
+            {
+              "file": "src/contracts/runtime/events.ts",
+              "line": 184,
+              "summary": "The new Memory activation event has no runtime publisher, so subscribers never observe a real update."
+            },
+            {
+              "file": "src/runtime/manager/index.ts",
+              "line": 668,
+              "summary": "Agent preparation can run for calls that are already cancelled or that the experiment has stopped accepting."
+            },
+            {
+              "file": "src/runtime/manager/calls.ts",
+              "line": 353,
+              "summary": "General call admission can overwrite Agent preparation metadata in the receipt, reversing the documented precedence."
+            }
+          ],
+          "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+          "mounted": [],
+          "loaded": [
+            "SKILL.md",
+            "references/trial-cleanup.md",
+            "references/experiment-recovery.md",
+            "references/evidence.md"
+          ],
+          "trustedGuides": [
+            "AGENTS.md",
+            "docs/users/guides/writing-plugins.md",
+            "docs/users/guides/configuration.md",
+            "docs/users/guides/built-in-components.md",
+            "docs/users/concepts/architecture.md",
+            "docs/users/guides/runtime-events.md",
+            "docs/AGENTS.md"
+          ],
+          "citedRuleIds": [
+            "reported-outcome"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "list_files": 4,
+            "search_text": 10,
+            "read_file": 37
+          }
+        }
+      ]
+    },
+    {
+      "ref": "measurement-43f60f45937efe7d480856aac38c66a5ef62b4b3fe8b9bda25dd06ea150be580",
+      "candidate": "candidate-d9c7fa31036c0017b745911cd5468729",
+      "started": "2026-11-28T09:44:32.476Z",
+      "finished": "2026-11-28T09:49:30.017Z",
+      "comparisonKey": "6993db687ad34adff5656ed0b5f367317e5017d9471c25a1db3f21a2b54b7f95",
+      "metrics": {
+        "bytes": 5442,
+        "maxFindingsPerPr": 6,
+        "noise": 0,
+        "recall": 0.4
+      },
+      "conditions": {
+        "cohortDigest": "b147274c88af64d1e32120beed5a034d8bb4d5bae201ad67939d1fad6c7b8f03",
+        "effort": "xhigh",
+        "implementationDigest": "878cbdf40ca40de292784afc9af09adf08650479134ee681952b9d4fe03b0f7b",
+        "model": "gpt-6.2-sol",
+        "reviewContextDigest": "4b629080a7095eb32562cdcc33b55ee6e7d936b91efeef335c01a9d380708615",
+        "reviewProtocol": "arsi-review-skill/v1",
+        "scoringProtocol": "historical-label-match/v2",
+        "temperature": "native-cli-default"
+      },
+      "provenance": {
+        "cacheHit": false,
+        "caseCount": 3,
+        "cases": [
+          {
+            "attemptId": "b05b94c5-2c79-4063-ba11-e3e4e2a19ee5",
+            "baseSha": "ff30cc544ec6d431c7bcddf47b6583daebec09b2",
+            "cacheHit": false,
+            "cacheKey": "abd5bb7f5285076f87169eb9397bbbb8807e3701f6b244991dbf52fd8b31409b",
+            "headSha": "b76086ef47e7d51e93f9b2dafe4695ecffcfe8e9",
+            "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+            "taskId": "44"
+          },
+          {
+            "attemptId": "2dd5bec6-749d-4e1c-9765-40cdbd2026cf",
+            "baseSha": "1a28c1f7599d4c2095c84ff63c0f703f6225715f",
+            "cacheHit": false,
+            "cacheKey": "42ca9ac87954558667a817372b2896529b29b274eda94cbd122d718b94559848",
+            "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+            "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+            "taskId": "88"
+          },
+          {
+            "attemptId": "0307b851-10fb-40f8-893a-702b356e41a0",
+            "baseSha": "07f2d0a0bb2d1af0b8409f3916576cc8ebc4c925",
+            "cacheHit": false,
+            "cacheKey": "64678a7820b5143bbfb8bd068970f23481353d1509b3a7adc691f85123fe7ec6",
+            "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+            "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+            "taskId": "90"
+          }
+        ],
+        "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+        "skillDigest": "0a5f8c6632856f4e35c26ebb1ff56dfe03fbf30d167e5ddd8c6e2a67495ea511"
+      },
+      "ruleAttribution": [
+        {
+          "excessNoise": 0,
+          "matchedFixes": 0,
+          "ruleId": "reported-outcome"
+        }
+      ],
+      "cohort": [
+        {
+          "pr": "44",
+          "hits": 1,
+          "confirmed": 3,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "findingCount": 6,
+          "unmatched": [
+            {
+              "file": "src/plugins/release-gym/service.ts",
+              "line": 255,
+              "summary": "Reserve evaluation budget before submitting a new holdout job. Gym can start a one-shot evaluation even after the experiment has exhausted its budget."
+            },
+            {
+              "file": "src/plugins/evaluator-gym/service.ts",
+              "line": 118,
+              "summary": "Keep the submitted bundle directory available until Gym has copied it or the job reaches a terminal state. Cancellation or a polling timeout can delete the input of a job that is still queued."
+            },
+            {
+              "file": "src/plugins/evaluator-gym/service.ts",
+              "line": 103,
+              "summary": "Reconcile a submission with an unknown outcome before sending another evaluation request. Losing Gym's acceptance response causes resume to charge and submit the same evaluation again."
+            },
+            {
+              "file": "src/plugins/evaluator-gym/service.ts",
+              "line": 159,
+              "summary": "Distinguish reusable results from terminal failures. A transient Gym rollout failure currently wedges in-place resume even after the underlying problem is resolved."
+            },
+            {
+              "file": "src/plugins/release-gym/service.ts",
+              "line": 408,
+              "summary": "Verify that both reports cover the same locked holdout before comparing scores. A candidate can be promoted on a higher rate from fewer attempted rollouts."
+            }
+          ],
+          "headSha": "b76086ef47e7d51e93f9b2dafe4695ecffcfe8e9",
+          "mounted": [],
+          "loaded": [
+            "SKILL.md",
+            "references/trial-cleanup.md",
+            "references/experiment-recovery.md",
+            "references/evidence.md",
+            "references/initial-snapshot.md"
+          ],
+          "trustedGuides": [
+            "AGENTS.md",
+            "docs/users/guides/writing-plugins.md",
+            "docs/users/guides/configuration.md",
+            "docs/users/guides/built-in-components.md",
+            "docs/users/guides/writing-policies.md",
+            "docs/users/concepts/architecture.md",
+            "docs/users/guides/runtime-events.md",
+            "docs/AGENTS.md"
+          ],
+          "citedRuleIds": [
+            "reported-outcome"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "read_file": 55,
+            "search_text": 26,
+            "list_files": 2
+          }
+        },
+        {
+          "pr": "88",
+          "hits": 0,
+          "confirmed": 1,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "findingCount": 6,
+          "unmatched": [
+            {
+              "file": "[opaque].ts",
+              "line": 177,
+              "summary": "Apply the per-call concurrency override using the selected benchmark's configuration format. AgentX calls can retain the configured concurrency or fail configuration validation."
+            },
+            {
+              "file": "[opaque].ts",
+              "line": 109,
+              "summary": "Keep unconfirmed and cancelled runs on the error path when returnFailedMeasurement is enabled. Returning normally commits a successful receipt that resume will reuse."
+            },
+            {
+              "file": "web/features/experiments/inference-report.tsx",
+              "line": 112,
+              "summary": "Use the saved Policy outcome to distinguish a selected configuration from an infeasible incumbent. The Dashboard currently presents both as selected."
+            },
+            {
+              "file": "[opaque].ts",
+              "line": 111,
+              "summary": "Derive the saved Measurement status from the nonzero SDK exit before returning its reference. A completed snapshot can otherwise make a failed invocation's metrics eligible for selection."
+            },
+            {
+              "file": "src/runtime/services/observation.ts",
+              "line": 963,
+              "summary": "Preserve a proposal's recorded batch position when an earlier commit receipt resolves to the same proposal. A retried batch can lose its candidate numbers and fall back to reference order."
+            },
+            {
+              "file": "src/index.ts",
+              "line": 38,
+              "summary": "Document the public requestEdit and agentConfigSchema exports in both plugin guides, including the caller's responsibility to validate and apply the returned edits."
+            }
+          ],
+          "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+          "mounted": [],
+          "loaded": [
+            "SKILL.md",
+            "references/evidence.md"
+          ],
+          "trustedGuides": [
+            "AGENTS.md",
+            "docs/users/guides/writing-plugins.md",
+            "docs/users/guides/configuration.md",
+            "docs/users/guides/built-in-components.md",
+            "docs/users/concepts/architecture.md",
+            "docs/users/guides/runtime-events.md"
+          ],
+          "citedRuleIds": [
+            "reported-outcome"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "list_files": 5,
+            "search_text": 56,
+            "read_file": 88
+          }
+        },
+        {
+          "pr": "90",
+          "hits": 1,
+          "confirmed": 1,
+          "noise": 0,
+          "duplicates": 0,
+          "unacted": 0,
+          "findingCount": 6,
+          "unmatched": [
+            {
+              "file": "src/runtime/policy/executor.ts",
+              "line": 325,
+              "summary": "A resumed experiment can mark a pending boundary complete without rerunning the listener that failed or was interrupted."
+            },
+            {
+              "file": "src/runtime/manager/calls.ts",
+              "line": 360,
+              "summary": "A plugin can start after cancellation while its admission metadata is being saved."
+            },
+            {
+              "file": "src/contracts/runtime/events.ts",
+              "line": 184,
+              "summary": "Subscribers never receive `rsi/memory-activated` for built-in Memory updates."
+            },
+            {
+              "file": "src/runtime/manager/index.ts",
+              "line": 668,
+              "summary": "Agent preparation hooks can run after the experiment closes business admission."
+            },
+            {
+              "file": "src/runtime/manager/calls.ts",
+              "line": 353,
+              "summary": "`rsi/before-call` overwrites Agent preparation metadata when both hooks supply the same key."
+            }
+          ],
+          "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+          "mounted": [],
+          "loaded": [
+            "SKILL.md",
+            "references/trial-cleanup.md",
+            "references/experiment-recovery.md",
+            "references/evidence.md",
+            "references/initial-snapshot.md"
+          ],
+          "trustedGuides": [
+            "AGENTS.md",
+            "docs/users/guides/writing-plugins.md",
+            "docs/users/guides/configuration.md",
+            "docs/users/guides/built-in-components.md",
+            "docs/users/concepts/architecture.md",
+            "docs/users/guides/runtime-events.md",
+            "docs/AGENTS.md"
+          ],
+          "citedRuleIds": [
+            "reported-outcome"
+          ],
+          "successfulWorkspaceToolCalls": {
+            "list_files": 13,
+            "search_text": 39,
+            "read_file": 45
+          }
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "callId": "call-5b6cff2f28e8ff8baac6a5ad0ad05343",
+      "parentCallId": "root",
+      "pluginId": "application.skill",
+      "path": "initialize",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:31:04.150Z",
+      "finishedAt": "2026-11-28T09:31:04.159Z"
+    },
+    {
+      "callId": "call-53386671f84e30aef79b89bd29ab4d65",
+      "parentCallId": "call-4dee16e52a26b3bd8873e3e733dd630d",
+      "pluginId": "application.skill",
+      "path": "acquire",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:31:04.172Z",
+      "finishedAt": "2026-11-28T09:31:04.184Z"
+    },
+    {
+      "callId": "call-68fcb66de0c14a66c0edf60c861b4d12",
+      "parentCallId": "call-4dee16e52a26b3bd8873e3e733dd630d",
+      "pluginId": "application.skill",
+      "path": "release",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:35:37.950Z",
+      "finishedAt": "2026-11-28T09:35:37.958Z"
+    },
+    {
+      "callId": "call-4dee16e52a26b3bd8873e3e733dd630d",
+      "parentCallId": "root",
+      "pluginId": "evaluator.pr-review",
+      "path": "steps/baseline",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:37:04.226Z",
+      "finishedAt": "2026-11-28T09:41:24.606Z"
+    },
+    {
+      "callId": "call-f9318e2608a573e230c1ad83d461ecf8",
+      "parentCallId": "call-4dee16e52a26b3bd8873e3e733dd630d",
+      "pluginId": "application.skill",
+      "path": "acquire",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:37:04.233Z",
+      "finishedAt": "2026-11-28T09:37:04.242Z"
+    },
+    {
+      "callId": "call-d22b900682935ba902faa3d0680ace88",
+      "parentCallId": "call-4dee16e52a26b3bd8873e3e733dd630d",
+      "pluginId": "application.skill",
+      "path": "release",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:41:24.600Z",
+      "finishedAt": "2026-11-28T09:41:24.604Z"
+    },
+    {
+      "callId": "call-7f519542fd85ce91fd2682c5c696d6b5",
+      "parentCallId": "root",
+      "pluginId": "analyzer.cc-memory",
+      "path": "steps/analyze/key-9299c30062ee0f05598c33a90141641f7297c5fdaac0a5b3343430aab6184ac2/analyze_shard",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:41:24.642Z",
+      "finishedAt": "2026-11-28T09:42:32.836Z"
+    },
+    {
+      "callId": "call-f1f7ec58374a90d6d0ca14d0226e76f0",
+      "parentCallId": "call-7f519542fd85ce91fd2682c5c696d6b5",
+      "pluginId": "agent.codex",
+      "path": "call-7f519542fd85ce91fd2682c5c696d6b5",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:41:24.674Z",
+      "finishedAt": "2026-11-28T09:42:32.824Z"
+    },
+    {
+      "callId": "call-1b4ff87e8984998a69c2d9b34d2a2319",
+      "parentCallId": "root",
+      "pluginId": "proposer.agent",
+      "path": "steps/consolidate_loop/iteration-0/organize",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:42:32.881Z",
+      "finishedAt": "2026-11-28T09:44:32.442Z"
+    },
+    {
+      "callId": "call-b7277b1fc0bbbc7cd08507456dceb777",
+      "parentCallId": "call-1b4ff87e8984998a69c2d9b34d2a2319",
+      "pluginId": "agent.codex",
+      "path": "call-1b4ff87e8984998a69c2d9b34d2a2319",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:42:32.910Z",
+      "finishedAt": "2026-11-28T09:44:32.389Z"
+    },
+    {
+      "callId": "call-ec090595df1061c21d390a9c15a82a2c",
+      "parentCallId": "call-1b4ff87e8984998a69c2d9b34d2a2319",
+      "pluginId": "application.skill",
+      "path": "call-1b4ff87e8984998a69c2d9b34d2a2319",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:44:32.413Z",
+      "finishedAt": "2026-11-28T09:44:32.430Z"
+    },
+    {
+      "callId": "call-780a13772ea946ff5d5da3aadd7104a9",
+      "parentCallId": "root",
+      "pluginId": "evaluator.pr-review",
+      "path": "steps/consolidate_loop/iteration-0/evaluate",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:44:32.475Z",
+      "finishedAt": "2026-11-28T09:49:30.073Z"
+    },
+    {
+      "callId": "call-18974ebf65c2b26bb96b9a5fbe25ec9f",
+      "parentCallId": "call-780a13772ea946ff5d5da3aadd7104a9",
+      "pluginId": "application.skill",
+      "path": "acquire",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:44:32.483Z",
+      "finishedAt": "2026-11-28T09:44:32.503Z"
+    },
+    {
+      "callId": "call-527d6cdb57836bc46430349fedb1f1cf",
+      "parentCallId": "call-780a13772ea946ff5d5da3aadd7104a9",
+      "pluginId": "application.skill",
+      "path": "release",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:49:30.052Z",
+      "finishedAt": "2026-11-28T09:49:30.067Z"
+    },
+    {
+      "callId": "call-c534f7cb43594c41871c35932d9e4bd5",
+      "parentCallId": "root",
+      "pluginId": "selector.non-regression",
+      "path": "steps/consolidate_loop/iteration-0/select",
+      "status": "succeeded",
+      "startedAt": "2026-11-28T09:49:30.095Z",
+      "finishedAt": "2026-11-28T09:49:30.100Z"
+    }
+  ],
+  "selection": {
+    "accepted": true,
+    "after": {
+      "bytes": 5442,
+      "maxFindingsPerPr": 6,
+      "noise": 0,
+      "recall": 0.4
+    },
+    "before": {
+      "bytes": 3936,
+      "maxFindingsPerPr": 6,
+      "noise": 0,
+      "recall": 0.4
+    },
+    "candidateMeasurementRef": "measurement-43f60f45937efe7d480856aac38c66a5ef62b4b3fe8b9bda25dd06ea150be580",
+    "epsilon": 0,
+    "incumbentMeasurementRef": "measurement-1d4560ef4444c91af42df9920b1fd32413dc7740e942c5dc51855a2aa6e099bc",
+    "reason": "Recall and noise passed their independent gates and every PR stayed within the finding limit.",
+    "schemaVersion": "cc-memory.selection/v1"
+  }
+}

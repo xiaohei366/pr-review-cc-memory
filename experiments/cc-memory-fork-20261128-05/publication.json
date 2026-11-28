@@ -1,0 +1,192 @@
+{
+  "schema": "cc-memory.publication-content-proof/v1",
+  "verifiedAt": "2026-11-28T09:50:28.245Z",
+  "experimentId": "cc-memory-fork-20261128-05",
+  "scope": "Content of the recorded publication commit in a local bare Git store; routing was checked without running a model.",
+  "target": "xiaohei366/ember-rsi",
+  "pr": "https://github.com/xiaohei366/ember-rsi/pull/28",
+  "head": "9722c4a7e268999f8b6e9ab22d418c4583adc792",
+  "parents": [
+    "81a95d84fa05ed82537fe3beb3a9fd5b94dc615e"
+  ],
+  "trustedSha": "b19688bf38538eaa3a4384ca2a17b017e861a8f2",
+  "localFetchedRef": "refs/cc-memory/validated-28-05",
+  "baselineMeasurement": "measurement-1d4560ef4444c91af42df9920b1fd32413dc7740e942c5dc51855a2aa6e099bc",
+  "selectedMeasurement": "measurement-43f60f45937efe7d480856aac38c66a5ef62b4b3fe8b9bda25dd06ea150be580",
+  "candidate": "candidate-d9c7fa31036c0017b745911cd5468729",
+  "artifact": "artifact:4a7e5eba9b74f4501693edde5b01926c9aa173dee75822e635047c0bc0647211",
+  "skillDigest": "0a5f8c6632856f4e35c26ebb1ff56dfe03fbf30d167e5ddd8c6e2a67495ea511",
+  "routesDigest": "29a3f4b115c09c15a2097a67b44ce9009c18088f58ff41624d477fda58ea6091",
+  "files": [
+    {
+      "path": "references/evidence.md",
+      "bytes": 283,
+      "sha256": "270e4926ea93b770baf165ef651628d99d48a470cdf13f2157fdb0da13887371",
+      "matchesSelectedArtifact": true
+    },
+    {
+      "path": "references/experiment-recovery.md",
+      "bytes": 458,
+      "sha256": "a8be08238c616fb045895e6c2fd95a563530923f3c1e625981274b7432c92273",
+      "matchesSelectedArtifact": true
+    },
+    {
+      "path": "references/initial-snapshot.md",
+      "bytes": 679,
+      "sha256": "8481350713fe62aad82a1c4b934be89e9ef5e8f9793b4f47032dca5cd8a8897d",
+      "matchesSelectedArtifact": true
+    },
+    {
+      "path": "references/resource-paths.md",
+      "bytes": 576,
+      "sha256": "5dff0e8b29543278adf927549f2532ff6de1b463b9661cbb1977dec2388b746c",
+      "matchesSelectedArtifact": true
+    },
+    {
+      "path": "references/trial-cleanup.md",
+      "bytes": 322,
+      "sha256": "f3ddefc18fd99c8f4dd7207234114d9a1715eb23a9e0fc7d1c708d20b4a02a1d",
+      "matchesSelectedArtifact": true
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 3124,
+      "sha256": "ff8b4f74b02509a088c4b5e0dc40f530ee323afe761aff09cb06fa15d21f247b",
+      "matchesSelectedArtifact": true
+    }
+  ],
+  "seedEvidence": {
+    "seedCommit": "2bf1b05a6112cf2adb98b66d85d93d8cfe8ccab5",
+    "seedSha256": "270e4926ea93b770baf165ef651628d99d48a470cdf13f2157fdb0da13887371",
+    "publishedSha256": "270e4926ea93b770baf165ef651628d99d48a470cdf13f2157fdb0da13887371",
+    "identicalBytes": true,
+    "seedTextRetained": true
+  },
+  "originalTopics": [
+    {
+      "topic": "evidence",
+      "present": true,
+      "unchangedBytes": true,
+      "originalRules": [
+        {
+          "id": "reported-outcome",
+          "retainedAtTopic": true,
+          "bodyUnchanged": true
+        }
+      ],
+      "priorPrefixes": [
+        "src/contracts/models/",
+        "src/runtime/"
+      ],
+      "currentPrefixes": [
+        "src/contracts/models/",
+        "src/runtime/"
+      ],
+      "routesRetained": true
+    },
+    {
+      "topic": "experiment-recovery",
+      "present": true,
+      "unchangedBytes": true,
+      "originalRules": [
+        {
+          "id": "experiment-resume-preserves-failure-record",
+          "retainedAtTopic": true,
+          "bodyUnchanged": true
+        }
+      ],
+      "priorPrefixes": [
+        "src/runtime/manager/"
+      ],
+      "currentPrefixes": [
+        "src/runtime/manager/"
+      ],
+      "routesRetained": true
+    },
+    {
+      "topic": "trial-cleanup",
+      "present": true,
+      "unchangedBytes": true,
+      "originalRules": [
+        {
+          "id": "terminal-trial-resource-cleanup",
+          "retainedAtTopic": true,
+          "bodyUnchanged": true
+        }
+      ],
+      "priorPrefixes": [
+        "src/runtime/manager/"
+      ],
+      "currentPrefixes": [
+        "src/runtime/manager/"
+      ],
+      "routesRetained": true
+    }
+  ],
+  "addedRules": [
+    {
+      "id": "initial-snapshot-destination-comparison",
+      "path": "references/initial-snapshot.md",
+      "bodyDigest": "50eb64c59ff3f130e53b00e1dba89db9e3cfe9bfdeb74055d32345a812284d25",
+      "routing": [
+        {
+          "prefix": "src/runtime/evolution/",
+          "hasTrackedWitness": true,
+          "delivered": true
+        },
+        {
+          "prefix": "src/runtime/manager/",
+          "hasTrackedWitness": true,
+          "delivered": true
+        },
+        {
+          "prefix": "tests/unit/revisions.test.ts",
+          "hasTrackedWitness": true,
+          "delivered": true
+        }
+      ],
+      "verified": true
+    },
+    {
+      "id": "resource-ancestor-alias-write-guard",
+      "path": "references/resource-paths.md",
+      "bodyDigest": "49bc0b86014da2b7f8b4bbf67ef04659b499ac628f02e0be274fecfe9df02800",
+      "routing": [
+        {
+          "prefix": "src/runtime/evolution/",
+          "hasTrackedWitness": true,
+          "delivered": true
+        },
+        {
+          "prefix": "src/runtime/loaders/",
+          "hasTrackedWitness": true,
+          "delivered": true
+        },
+        {
+          "prefix": "src/shared/paths.ts",
+          "hasTrackedWitness": true,
+          "delivered": true
+        }
+      ],
+      "verified": true
+    }
+  ],
+  "revisedRules": [],
+  "changedManagedPaths": [
+    ".github/review/context-routes.json",
+    ".github/review/skill/SKILL.md",
+    ".github/review/skill/references/initial-snapshot.md",
+    ".github/review/skill/references/resource-paths.md"
+  ],
+  "unexpectedPathCount": 0,
+  "checks": {
+    "selectedArtifactBytes": true,
+    "trustedCore": true,
+    "publishedRoutesMatchSelection": true,
+    "onlyReviewFilesChanged": true,
+    "seedEvidenceRetained": true,
+    "originalTopicsRetained": true,
+    "newAndRevisedRulesRouted": true
+  },
+  "passed": true
+}

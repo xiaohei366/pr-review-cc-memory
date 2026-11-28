@@ -1,0 +1,57 @@
+{
+  "implementation": "2bf1b05a6112cf2adb98b66d85d93d8cfe8ccab5",
+  "command": "pnpm test",
+  "environment": {
+    "CC_MEMORY_LIVE_TOOLS": "1",
+    "CC_MEMORY_HOOK_BENCH": "1"
+  },
+  "tests": 48,
+  "pass": 48,
+  "fail": 0,
+  "skipped": 0,
+  "durationMs": 24405.8151,
+  "windowsHookTiming": {
+    "samples": 9,
+    "unit": "ms",
+    "gitOnly": {
+      "min": 95,
+      "median": 101,
+      "max": 115
+    },
+    "trigger": {
+      "min": 134,
+      "median": 164,
+      "max": 211
+    },
+    "cooldown": {
+      "min": 138,
+      "median": 155,
+      "max": 202
+    },
+    "incrementalTrigger": {
+      "min": 39,
+      "median": 60,
+      "max": 99
+    },
+    "incrementalCooldown": {
+      "min": 33,
+      "median": 43,
+      "max": 101
+    },
+    "gitTraceHookTrigger": {
+      "min": 50,
+      "median": 58,
+      "max": 68
+    },
+    "gitTraceHookCooldown": {
+      "min": 37,
+      "median": 40,
+      "max": 68
+    },
+    "backgroundWorkerStart": {
+      "min": 265,
+      "median": 310,
+      "max": 429
+    }
+  }
+}

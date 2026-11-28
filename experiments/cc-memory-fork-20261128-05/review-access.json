@@ -1,0 +1,138 @@
+{
+  "schema": "cc-memory.review-access/v1",
+  "experimentId": "cc-memory-fork-20261128-05",
+  "accepted": true,
+  "comparisonKey": "6993db687ad34adff5656ed0b5f367317e5017d9471c25a1db3f21a2b54b7f95",
+  "observedAt": "2026-11-28T09:50:36.790Z",
+  "method": "Only baselineMeasurementRef and terminal measurementRef from the exported trace are used. Each case is joined to the exact cached SDK run and attempt and checked against its immutable pre-fix Git base/head and SDK statuses. Counted successful nonempty read_file pages. Static import pairs are text matches for relative module specifiers within a returned page with a read on both files, exactly one of which changed. Tool errors are unclassified. Counts establish file access, not influence on findings or host-wide sandbox behavior.",
+  "measurements": [
+    {
+      "roles": [
+        "baseline"
+      ],
+      "measurementRef": "measurement-1d4560ef4444c91af42df9920b1fd32413dc7740e942c5dc51855a2aa6e099bc",
+      "candidateRef": "candidate-e8bf03b560a1045a0f0734743a14cd1f",
+      "skillDigest": "649f8ab61b082639a81bf0f60dbe340e74d0a150e3833c23052d03d6e65b8dfd",
+      "records": [
+        {
+          "pr": "44",
+          "baseSha": "ff30cc544ec6d431c7bcddf47b6583daebec09b2",
+          "headSha": "b76086ef47e7d51e93f9b2dafe4695ecffcfe8e9",
+          "sdkRunId": "95c07aae-8cac-40a8-867f-b87e7ffd0474",
+          "attemptId": "f8eef743-2188-4be4-8b92-26c8ad18713b",
+          "cacheKey": "1ba13c5d3848acc1da08d4c9a973c9406199e99f8462667ce19b35c22f760d25",
+          "usedCache": false,
+          "successfulNonemptyReads": 60,
+          "distinctReadFiles": 40,
+          "distinctChangedFilesRead": 16,
+          "distinctUnchangedFilesRead": 24,
+          "distinctUnchangedTestFilesRead": 0,
+          "observedStaticImportPairsAcrossChangedAndUnchangedReadFiles": 10,
+          "verifiedReadFilesOutsideFrozenTree": 0,
+          "successfulSearches": 88,
+          "toolErrors": 1
+        },
+        {
+          "pr": "88",
+          "baseSha": "1a28c1f7599d4c2095c84ff63c0f703f6225715f",
+          "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+          "sdkRunId": "95c07aae-8cac-40a8-867f-b87e7ffd0474",
+          "attemptId": "5b42c6f7-435e-4707-9975-ad3722a15b8d",
+          "cacheKey": "2a1806d0df98121e553a493cb4e7b4a7b839f4876b1445df96866fcd1220fa62",
+          "usedCache": false,
+          "successfulNonemptyReads": 56,
+          "distinctReadFiles": 46,
+          "distinctChangedFilesRead": 15,
+          "distinctUnchangedFilesRead": 31,
+          "distinctUnchangedTestFilesRead": 2,
+          "observedStaticImportPairsAcrossChangedAndUnchangedReadFiles": 14,
+          "verifiedReadFilesOutsideFrozenTree": 0,
+          "successfulSearches": 36,
+          "toolErrors": 2
+        },
+        {
+          "pr": "90",
+          "baseSha": "07f2d0a0bb2d1af0b8409f3916576cc8ebc4c925",
+          "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+          "sdkRunId": "95c07aae-8cac-40a8-867f-b87e7ffd0474",
+          "attemptId": "a725a446-735e-42af-b8e6-1de94a4a7af1",
+          "cacheKey": "8e450dcabe7d722526e4f025387a9fcc026e33cdc52de3c0fb48aba1b26afce5",
+          "usedCache": false,
+          "successfulNonemptyReads": 37,
+          "distinctReadFiles": 28,
+          "distinctChangedFilesRead": 10,
+          "distinctUnchangedFilesRead": 18,
+          "distinctUnchangedTestFilesRead": 2,
+          "observedStaticImportPairsAcrossChangedAndUnchangedReadFiles": 22,
+          "verifiedReadFilesOutsideFrozenTree": 0,
+          "successfulSearches": 10,
+          "toolErrors": 0
+        }
+      ]
+    },
+    {
+      "roles": [
+        "selected"
+      ],
+      "measurementRef": "measurement-43f60f45937efe7d480856aac38c66a5ef62b4b3fe8b9bda25dd06ea150be580",
+      "candidateRef": "candidate-d9c7fa31036c0017b745911cd5468729",
+      "skillDigest": "0a5f8c6632856f4e35c26ebb1ff56dfe03fbf30d167e5ddd8c6e2a67495ea511",
+      "records": [
+        {
+          "pr": "44",
+          "baseSha": "ff30cc544ec6d431c7bcddf47b6583daebec09b2",
+          "headSha": "b76086ef47e7d51e93f9b2dafe4695ecffcfe8e9",
+          "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+          "attemptId": "b05b94c5-2c79-4063-ba11-e3e4e2a19ee5",
+          "cacheKey": "abd5bb7f5285076f87169eb9397bbbb8807e3701f6b244991dbf52fd8b31409b",
+          "usedCache": false,
+          "successfulNonemptyReads": 55,
+          "distinctReadFiles": 44,
+          "distinctChangedFilesRead": 12,
+          "distinctUnchangedFilesRead": 32,
+          "distinctUnchangedTestFilesRead": 0,
+          "observedStaticImportPairsAcrossChangedAndUnchangedReadFiles": 8,
+          "verifiedReadFilesOutsideFrozenTree": 0,
+          "successfulSearches": 26,
+          "toolErrors": 0
+        },
+        {
+          "pr": "88",
+          "baseSha": "1a28c1f7599d4c2095c84ff63c0f703f6225715f",
+          "headSha": "48c3e6b61ad8dcceceaa5c8938397f90c232dc23",
+          "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+          "attemptId": "2dd5bec6-749d-4e1c-9765-40cdbd2026cf",
+          "cacheKey": "42ca9ac87954558667a817372b2896529b29b274eda94cbd122d718b94559848",
+          "usedCache": false,
+          "successfulNonemptyReads": 88,
+          "distinctReadFiles": 59,
+          "distinctChangedFilesRead": 17,
+          "distinctUnchangedFilesRead": 42,
+          "distinctUnchangedTestFilesRead": 1,
+          "observedStaticImportPairsAcrossChangedAndUnchangedReadFiles": 24,
+          "verifiedReadFilesOutsideFrozenTree": 0,
+          "successfulSearches": 56,
+          "toolErrors": 5
+        },
+        {
+          "pr": "90",
+          "baseSha": "07f2d0a0bb2d1af0b8409f3916576cc8ebc4c925",
+          "headSha": "bade8aa3e19bad78386a76b475d0bd7966e6917b",
+          "sdkRunId": "343031e2-97f1-4715-b1a3-022dcd6a9fce",
+          "attemptId": "0307b851-10fb-40f8-893a-702b356e41a0",
+          "cacheKey": "64678a7820b5143bbfb8bd068970f23481353d1509b3a7adc691f85123fe7ec6",
+          "usedCache": false,
+          "successfulNonemptyReads": 45,
+          "distinctReadFiles": 32,
+          "distinctChangedFilesRead": 12,
+          "distinctUnchangedFilesRead": 20,
+          "distinctUnchangedTestFilesRead": 2,
+          "observedStaticImportPairsAcrossChangedAndUnchangedReadFiles": 36,
+          "verifiedReadFilesOutsideFrozenTree": 0,
+          "successfulSearches": 39,
+          "toolErrors": 3
+        }
+      ]
+    }
+  ]
+}
