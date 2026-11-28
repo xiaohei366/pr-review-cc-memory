@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
+import { metricDefinitionSchema } from 'arsi/contracts';
 import { evaluatorDefinition } from '../src/arsi-plugin/evaluator-pr-review/index.mjs';
 import { runCases } from '../src/arsi-plugin/evaluator-pr-review/case-cache.mjs';
 import { git, sha256 } from '../src/evaluator-plugin/replay.mjs';
@@ -118,6 +119,9 @@ test('Evaluator SDK runs only missing PRs across rolling cohorts and a promoted 
         charges[key] += amount;
       },
       recordMeasurement: async (record) => {
+        for (const metric of Object.values(record.metrics)) {
+          assert.equal(assets.get(metric.definitionRef).version, metricDefinitionSchema.properties.version.const);
+        }
         measurement = record;
         return 'measurement';
       },

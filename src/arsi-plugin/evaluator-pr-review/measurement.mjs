@@ -1,5 +1,5 @@
 import { typedArtifact, validateMeasurement } from 'arsi/contracts';
-import { maxFindingsLimit } from '../../evaluator-plugin/benchmark.mjs';
+import { maxFindingsLimit, scoringProtocol } from '../../evaluator-plugin/benchmark.mjs';
 
 const jsonSchema = { type: 'object' };
 const metricInfo = {
@@ -67,7 +67,7 @@ export function aggregate(records, bytes) {
     throw Error('Cannot mix legacy and current verdicts');
   const maxFindingsPerPr = perPr.length ? Math.max(...perPr.map(row => row.findingCount)) : null;
   return {
-    scoringProtocol: perPr.length ? 'historical-match/v2' : 'historical-support/v1',
+    scoringProtocol: perPr.length ? scoringProtocol : 'historical-support/v1',
     hits,
     confirmed,
     noiseCount: noise,
@@ -111,7 +111,7 @@ export async function recordResult(
         description,
         unit,
         valueKind: 'scalar',
-        version: id === 'noise' ? 2 : 1,
+        version: 1,
         aggregation: 'three-PR cohort',
         mapping: description,
       }),
