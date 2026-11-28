@@ -275,7 +275,7 @@ test('rolling CLI fills the replay window and training shards from distinct hist
       responses[endpoint + '/comments?per_page=100'] = [[c]];
       const key = digest(
         JSON.stringify([
-          'review-outcome/v2',
+          'review-outcome/v3',
           defaultModel,
           defaultEffort,
           merge,
