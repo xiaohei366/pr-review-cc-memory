@@ -2,6 +2,8 @@
 
 This project runs a daily ARSI experiment that learns a review skill from completed Codex sessions and merged GitHub review threads. An independent replay compares the incumbent and proposed skills on three historical PRs before an update reaches a human reviewer.
 
+![PR review knowledge-loop architecture](docs/images/review-memory-architecture.png)
+
 The [latest fork experiment](experiments/cc-memory-fork-20261128-05/README.md) published two learned rules to fork PR #28 and retained all three incumbent topics. Both arms found two of five confirmed fixes with zero objective noise events and a maximum of six findings per PR. The [previous experiment](experiments/cc-memory-fork-20261128-04/README.md) restored the evidence seed. The [earlier rejection](experiments/cc-memory-fork-20261128-03/attempts.json) records the high-noise proposal that the selector blocked under the original rubric.
 
 ## Start a run
