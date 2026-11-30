@@ -1,10 +1,12 @@
 import { redact } from '../src/ingest/common.mjs';
 import { findingSummarySchemaId, validateFindingSummary } from '../src/arsi-plugin/evaluator-pr-review/measurement.mjs';
 
-export async function findingSummary(measurementRef, {facts, artifacts}) {
+export async function findingSummary(measurementRef, {facts, artifacts}, {includeHistorical = false} = {}) {
   const measurement = await facts.read('measurements', measurementRef);
   const ref = measurement.extensions?.find(e => e.schemaId === findingSummarySchemaId);
-  return ref ? validateFindingSummary(await artifacts.readJson(ref.artifactRef)) : null;
+  if (ref) return validateFindingSummary(await artifacts.readJson(ref.artifactRef));
+  const prior = includeHistorical && measurement.extensions?.find(e => e.schemaId === 'cc-memory.finding-summary/v2');
+  return prior ? artifacts.readJson(prior.artifactRef) : null;
 }
 
 export function findingLimitSection(summary) {

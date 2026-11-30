@@ -42,7 +42,9 @@ test('the PR report shows measured findings and the individual limit for each re
   assert.match(section, /\| #88 \| 724 \| 3 \| 3 \|/);
   assert.match(section, /\| #90 \| 478 \| 0 \| 3 \|/);
   const prior = { extensions:[{schemaId:'cc-memory.finding-summary/v2',artifactRef:'old'}] };
-  assert.equal(await findingSummary('old', {facts:{read:async () => prior}}), null);
+  const archive = {facts:{read:async () => prior}, artifacts:{readJson:async () => ({limit:6,unmatchedCount:16})}};
+  assert.equal(await findingSummary('old', archive), null);
+  assert.equal((await findingSummary('old', archive, {includeHistorical:true})).unmatchedCount, 16);
 });
 
 test('the PR body shows unmatched findings as literal redacted text and distinguishes a measured zero', () => {

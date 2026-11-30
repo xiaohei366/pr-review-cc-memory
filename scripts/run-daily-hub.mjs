@@ -307,7 +307,7 @@ async function main() {
     result.artifactRef = fact.artifactRef;
     const tree = await runtime.manager.artifacts.readJson(fact.artifactRef);
     if (tree.kind !== 'file-tree') throw Error('Invalid candidate snapshot');
-    const selectedFindings = await findingSummary(out.measurementRef, runtime.manager);
+    const selectedFindings = await findingSummary(out.measurementRef, runtime.manager, {includeHistorical: !o.publish});
     if (selectedFindings) result.unmatchedCount = selectedFindings.unmatchedCount;
     if (maintainerRestorations.length) {
       const routes = !plan || plan.reviewProtocol === reviewProtocol
