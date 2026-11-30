@@ -12,7 +12,38 @@ import {
   updateBranch,
 } from '../scripts/hub-git.mjs';
 import { advancesWatermark, latestCutoff, organizerStatus, readSelection } from '../scripts/selection.mjs';
-import {unmatchedSection} from '../scripts/finding-report.mjs';
+import {findingLimitSection, findingSummary, unmatchedSection} from '../scripts/finding-report.mjs';
+import {runReview} from '../scripts/verify-published-skill.mjs';
+
+test('the published review probe caps reported findings and keeps excluded critiques separate', async t => {
+  const repo = await mkdtemp(join(tmpdir(), 'cc-memory-probe-limit-'));
+  t.after(() => rm(repo, {recursive:true, force:true, maxRetries:4}));
+  const git = args => command('git', ['-C', repo, ...args]);
+  git(['init', '--quiet', '--template=']);
+  git(['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','fixture']);
+  const probe = {headSha:git(['rev-parse','HEAD']).trim()};
+  const review = {entry:'review', guidance:'', routed:new Map(), guidePaths:[]};
+  const run = count => runReview(repo, probe, {patch:'fixture', changedLines:750}, review, {}, async ({prompt}) => {
+    assert.match(prompt, /at most 3 findings/);
+    return {inspections:[...Array.from({length:count}, () => ({action:'report'})), {action:'exclude'}]};
+  });
+  assert.equal((await run(3)).inspections.length, 4);
+  await assert.rejects(run(4), /exceeded the PR finding limit of 3/);
+});
+
+test('the PR report shows measured findings and the individual limit for each replay', async () => {
+  const perPr = [
+    {prId:'44', changedLines:6066, findingCount:8, findingLimit:12},
+    {prId:'88', changedLines:724, findingCount:3, findingLimit:3},
+    {prId:'90', changedLines:478, findingCount:0, findingLimit:3},
+  ];
+  const section = findingLimitSection({perPr});
+  assert.match(section, /\| #44 \| 6066 \| 8 \| 12 \|/);
+  assert.match(section, /\| #88 \| 724 \| 3 \| 3 \|/);
+  assert.match(section, /\| #90 \| 478 \| 0 \| 3 \|/);
+  const prior = { extensions:[{schemaId:'cc-memory.finding-summary/v2',artifactRef:'old'}] };
+  assert.equal(await findingSummary('old', {facts:{read:async () => prior}}), null);
+});
 
 test('the PR body shows unmatched findings as literal redacted text and distinguishes a measured zero', () => {
   const section = unmatchedSection({unmatchedCount:1, perPr:[{prId:'71', unmatched:[

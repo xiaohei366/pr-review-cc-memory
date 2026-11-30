@@ -22,7 +22,7 @@ import { reviewBaseline } from './review-baseline.mjs';
 import { nativeTopics, reviewProtocol, skillRoot } from '../src/review-layout.mjs';
 import { validateReplayCases } from '../src/evaluator-plugin/replay.mjs';
 import { scoringProtocol } from '../src/evaluator-plugin/benchmark.mjs';
-import { findingSummary, unmatchedSection } from './finding-report.mjs';
+import { findingLimitSection, findingSummary, unmatchedSection } from './finding-report.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = join(project, 'node_modules/arsi/dist/src/entries/cli/main.js');
@@ -318,7 +318,7 @@ async function main() {
     if ((out.accepted || out.organizerStatus === 'no-change') && result.restorations?.some(r => !r.contentRetained || !r.routesRetained))
       throw Error('Selected skill did not satisfy the explicit maintainer restoration. Inspect result.json before publication.');
     if (out.accepted && o.publish) {
-      if (!selectedFindings || selectedFindings.overLimitPrCount !== 0 ||
+      if (!selectedFindings || selectedFindings.overLimitPrCount !== 0 || result.selected.overLimitPrCount !== 0 ||
           result.selected.maxFindingsPerPr !== selectedFindings.maxFindingsPerPr)
         throw Error('Publication requires a feasible measurement under the objective noise rubric.');
       const previously = await optional(join(dir, 'publication.json'));
@@ -354,6 +354,8 @@ async function main() {
               .join(', ') +
             '.',
           'Replay PRs: ' + result.cases.join(', ') + '.',
+          '',
+          findingLimitSection(selectedFindings),
           '',
           unmatchedSection(selectedFindings, (frozenCollection ?? metadata).repository),
         ].join('\n');

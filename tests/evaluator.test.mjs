@@ -6,7 +6,7 @@ import test from 'node:test';
 import { Evaluator } from 'arsi-evaluator';
 import { anchored, checkPreviousProbe, publishedReviewInput, readPublishedSkill, verifyFrozenInputs, verifyMeasuredInputs } from '../scripts/verify-published-skill.mjs';
 import { score } from '../src/evaluator-plugin/benchmark.mjs';
-import { aggregate } from '../src/arsi-plugin/evaluator-pr-review/measurement.mjs';
+import { aggregate, recordResult, validateFindingSummary } from '../src/arsi-plugin/evaluator-pr-review/measurement.mjs';
 import { git, loadCases, routeSkill, sha256 } from '../src/evaluator-plugin/replay.mjs';
 import { readReviewInput, selectReviewInput } from '../src/evaluator-plugin/review-input.mjs';
 import { effectiveRoutes, reviewProtocol, routesPath, skillRoot } from '../src/review-layout.mjs';
@@ -83,6 +83,34 @@ test('archived support-based verdicts retain their historical noise and have no 
   assert.throws(()=>aggregate([...records.slice(0,2),current],100),/mix legacy/);
   current.solve.finalText='{"findings":[{}]}';
   assert.throws(()=>aggregate([...records.slice(0,2),current],100),/Inconsistent historical match or finding counts/);
+});
+
+test('size-aware measurements validate each replay and keep historical fixed-limit records read-only', async () => {
+  function record(id, count, limits = {}) {
+    const findings = Array.from({length: count}, () => ({ruleId: '', file: 'file.js', line: 1, problem: 'A finding'}));
+    const decisions = findings.map((_, index) => ({index, reason: 'No match', classification: 'unmatched', labelId: ''}));
+    const details = score([{id: 'A', kind: 'confirmed_fix'}], findings, decisions);
+    return {key: {taskId: id}, verdict: {details: {...details, ...limits}}, solve: {finalText: JSON.stringify({findings})}};
+  }
+  const current = [record('1', 4, {changedLines: 750, findingLimit: 3}),
+    record('2', 4, {changedLines: 751, findingLimit: 4}),
+    record('3', 12, {changedLines: 6000, findingLimit: 12})];
+  const measured = aggregate(current, 20);
+  assert.equal(measured.scoringProtocol, 'historical-label-match/v3');
+  assert.equal(measured.overLimitPrCount, 1);
+  assert.equal(measured.maxFindingsPerPr, 12);
+  assert.deepEqual(measured.findingSummary.perPr.map(p => [p.changedLines, p.findingLimit]), [[750,3],[751,4],[6000,12]]);
+  assert.throws(() => validateFindingSummary({...measured.findingSummary, overLimitPrCount: 0}), /Inconsistent/);
+  const old = ['1','2','3'].map(id => record(id, 7));
+  const historical = aggregate(old, 20);
+  assert.equal(historical.scoringProtocol, 'historical-label-match/v2');
+  assert.equal(historical.findingSummary.limit, 6);
+  assert.equal(historical.findingSummary.overLimitPrCount, 3);
+  assert.throws(() => validateFindingSummary(historical.findingSummary), /Inconsistent/);
+  await assert.rejects(recordResult({}, 'candidate', null, {}, 'key', {records: old}, {bytes:20}), /fresh measurement/);
+  assert.throws(() => aggregate([...current.slice(0, 2), old[2]], 20), /mix legacy/);
+  for (const limits of [{changedLines:-1, findingLimit:3}, {changedLines:750, findingLimit:4}, {findingLimit:3}, {changedLines:750}])
+    assert.throws(() => aggregate([record('1', 4, limits), ...current.slice(1)], 20), /Invalid changed-line/);
 });
 
 test('skill routing includes index and matched linked topics', () => {
@@ -379,10 +407,11 @@ test('native Evaluator runs three blind pre-fix replays and a private judge usin
     [1, 0, 3, 30],
   );
   assert.equal(summary.maxFindingsPerPr,7);
+  assert.equal(summary.overLimitPrCount,3);
   assert.equal(summary.findingSummary.unmatchedCount,18);
   assert.equal(summary.findingSummary.overLimitPrCount,3);
   assert.deepEqual(summary.findingSummary.perPr.map(p=>p.prId).sort(),['1','2','3']);
-  assert.ok(summary.findingSummary.perPr.every(p=>p.findingCount===7 && p.unmatched.length===6));
+  assert.ok(summary.findingSummary.perPr.every(p=>p.findingCount===7 && p.unmatched.length===6 && p.changedLines===2 && p.findingLimit===3));
   assert.ok(result.snapshot.records.every(r=>!r.verdict.passed));
   assert.ok(
     result.snapshot.records.every(

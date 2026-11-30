@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { publicDiff, sha256 } from '../../evaluator-plugin/replay.mjs';
 import { selectReviewInput } from '../../evaluator-plugin/review-input.mjs';
 import { replayPrompt } from '../../evaluator-plugin/solver.mjs';
+import { findingLimit } from '../../evaluator-plugin/benchmark.mjs';
 
 // Judge prompts preserve label order. Object member order does not identify a
 // new case, and the other PRs in the current cohort are not part of this key.
@@ -18,7 +19,8 @@ function sortedMembers(_key, value) {
 }
 
 export async function describeCase(repositoryPath, item, review, skill, execution, signal) {
-  const { patch, paths } = await publicDiff(repositoryPath, item, signal);
+  const diff = await publicDiff(repositoryPath, item, signal);
+  const { patch, paths, changedLines } = diff;
   const selected = selectReviewInput(review, skill.docs, paths);
   const inputs = {
     ...execution,
@@ -26,11 +28,13 @@ export async function describeCase(repositoryPath, item, review, skill, executio
     taskId: item.id,
     baseSha: item.baseSha,
     headSha: item.headSha,
+    changedLines,
+    findingLimit: findingLimit(changedLines),
     labelsDigest: sha256(JSON.stringify(item.labels, sortedMembers)),
     skillDigest: skill.digest,
     pathsDigest: sha256(JSON.stringify(paths)),
     patchDigest: sha256(patch),
-    promptDigest: sha256(replayPrompt(selected, patch)),
+    promptDigest: sha256(replayPrompt(selected, diff)),
   };
   return { ...inputs, cacheKey: sha256(JSON.stringify(inputs)) };
 }
@@ -43,9 +47,11 @@ function matchesRecord(record, request) {
     record.executionStatus === 'completed' &&
     record.scoreStatus === 'valid' &&
     record.cleanupStatus === 'cleaned' &&
-    Boolean(record.verdict) &&
+    record.verdict?.details &&
+    record.verdict.details.changedLines === request.changedLines &&
+    record.verdict.details.findingLimit === request.findingLimit &&
     observations &&
-    ['baseSha', 'headSha', 'promptDigest', 'patchDigest', 'skillDigest'].every(
+    ['baseSha', 'headSha', 'promptDigest', 'patchDigest', 'skillDigest', 'changedLines', 'findingLimit'].every(
       (key) => observations[key] === request[key],
     )
   );
@@ -130,6 +136,8 @@ export async function runCases(requests, cacheDirectory, runMissing) {
     taskId: request.taskId,
     baseSha: request.baseSha,
     headSha: request.headSha,
+    changedLines: request.changedLines,
+    findingLimit: request.findingLimit,
     cacheKey: request.cacheKey,
     cacheHit: hit,
     sdkRunId: record.key.runId,

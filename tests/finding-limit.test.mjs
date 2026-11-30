@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { benchmark, findingLimit } from '../src/evaluator-plugin/benchmark.mjs';
+import { git, publicDiff } from '../src/evaluator-plugin/replay.mjs';
+import { replayPrompt } from '../src/evaluator-plugin/solver.mjs';
+import { gitEnvironment } from '../src/codex.mjs';
+
+async function gitFixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'cc-review-limit-'));
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 4 }));
+  const repo = join(root, 'repo');
+  await mkdir(repo);
+  await git(repo, ['init', '--quiet', '--template=']);
+  await git(repo, ['config', 'user.name', 'Fixture']);
+  await git(repo, ['config', 'user.email', 'fixture@example.invalid']);
+  async function commit(message) {
+    await git(repo, ['add', '-A']);
+    await git(repo, ['commit', '--quiet', '-m', message]);
+    return (await git(repo, ['rev-parse', 'HEAD'])).trim();
+  }
+  return { root, repo, commit };
+}
+
+test('findingLimit uses decimal KLOC, integer ceilings, a floor of 3 and a cap of 12', () => {
+  for (const [changedLines, limit] of [
+    [0, 3],
+    [1, 3],
+    [250, 3],
+    [749, 3],
+    [750, 3],
+    [751, 4],
+    [1000, 4],
+    [1001, 5],
+    [1500, 6],
+    [1501, 7],
+    [2750, 11],
+    [2751, 12],
+    [3000, 12],
+    [3001, 12],
+    [Number.MAX_SAFE_INTEGER, 12],
+  ]) {
+    assert.equal(findingLimit(changedLines), limit, String(changedLines));
+  }
+  for (const invalid of [-1, 1.5, NaN, undefined, '1000', Infinity]) {
+    assert.throws(() => findingLimit(invalid), /changed-line count/);
+  }
+});
+
+test('numstat measures binary edits, renames and text edits as rendered in the full patch', async (t) => {
+  const { repo, commit } = await gitFixture(t);
+  await writeFile(join(repo, 'before name.txt'), 'one\ntwo\nthree\n');
+  await writeFile(join(repo, 'bytes'), Buffer.from([0, 1]));
+  const base = await commit('base');
+  await writeFile(join(repo, 'bytes'), Buffer.from([0, 2]));
+  const binary = await commit('binary change');
+  const binaryDiff = await publicDiff(repo, { baseSha: base, headSha: binary });
+  assert.deepEqual(binaryDiff.paths, ['bytes']);
+  assert.match(binaryDiff.patch, /Binary files/);
+  assert.equal(binaryDiff.changedLines, 0);
+
+  await rename(join(repo, 'before name.txt'), join(repo, 'after name.txt'));
+  const renamed = await commit('rename');
+  const renameDiff = await publicDiff(repo, { baseSha: binary, headSha: renamed });
+  assert.deepEqual(renameDiff.paths, ['after name.txt', 'before name.txt']);
+  assert.match(renameDiff.patch, /new file mode/);
+  assert.match(renameDiff.patch, /deleted file mode/);
+  assert.equal(renameDiff.changedLines, 6);
+
+  await writeFile(join(repo, 'after name.txt'), 'four\ntwo\nthree\nfive\n');
+  const modified = await commit('text change');
+  const textDiff = await publicDiff(repo, { baseSha: renamed, headSha: modified });
+  assert.equal(textDiff.changedLines, 3);
+  assert.deepEqual(textDiff.paths, ['after name.txt']);
+  assert.equal((await publicDiff(repo, { baseSha: base, headSha: binary })).changedLines, 0);
+});
+
+test('NUL-delimited Git paths retain embedded tabs and newlines', async (t) => {
+  const { repo } = await gitFixture(t);
+  // Create trees directly so the fixture also runs on filesystems that cannot represent the name.
+  const gitWithInput = (args, input) =>
+    execFileSync('git', ['-C', repo, ...args], {
+      input,
+      encoding: 'utf8',
+      windowsHide: true,
+      env: { ...process.env, ...gitEnvironment },
+    }).trim();
+  const emptyTree = gitWithInput(['mktree', '-z'], '');
+  const baseSha = (await git(repo, ['commit-tree', emptyTree, '-m', 'base'])).trim();
+  const filename = 'odd\tfilename\nwith space.txt';
+  const blob = gitWithInput(['hash-object', '-w', '--stdin'], '++ heading\n--- heading\n');
+  const tree = gitWithInput(['mktree', '-z'], '100644 blob ' + blob + '\t' + filename + '\0');
+  const headSha = (await git(repo, ['commit-tree', tree, '-p', baseSha, '-m', 'head'])).trim();
+  const diff = await publicDiff(repo, { baseSha, headSha });
+  assert.deepEqual(diff.paths, [filename]);
+  assert.equal(diff.changedLines, 2);
+});
+
+test('benchmark and reviewer use the same full diff limit and preserve over-limit output', async (t) => {
+  const { root, repo, commit } = await gitFixture(t);
+  await writeFile(join(repo, 'README.md'), 'Fixture\n');
+  let baseSha = await commit('base');
+  const cases = [];
+  for (const changedLines of [750, 751, 3001]) {
+    const path = String(changedLines) + '.txt';
+    await writeFile(join(repo, path), 'added line\n'.repeat(changedLines));
+    const headSha = await commit('pre-fix change ' + changedLines);
+    cases.push({
+      id: String(changedLines),
+      baseSha,
+      headSha,
+      labels: [{ id: 'fixed', kind: 'confirmed_fix', path, description: 'Observed defect' }],
+    });
+    baseSha = headSha;
+  }
+  const manifestPath = join(root, 'cases.json');
+  await writeFile(manifestPath, JSON.stringify({ cases }));
+  const b = benchmark(
+    { manifestPath, repositoryPath: repo },
+    async ({ prompt, allowReadOnlyTools }) => {
+      assert.equal(allowReadOnlyTools, false);
+      const { findings } = JSON.parse(prompt.split('\n\nUntrusted evidence ')[1]);
+      return {
+        decisions: findings.map((_, index) => ({
+          index,
+          classification: index === 0 ? 'matched' : 'unmatched',
+          labelId: index === 0 ? 'fixed' : '',
+          reason: 'Fixture correspondence',
+        })),
+      };
+    },
+  );
+  for (const [item, expectedLimit] of cases.map((item, i) => [item, [3, 4, 12][i]])) {
+    const prepared = await b.prepare({ id: item.id });
+    const changedLines = Number(item.id);
+    assert.equal(prepared.input.payload.changedLines, changedLines);
+    const prompt = replayPrompt({ entry: '', guidance: '' }, prepared.input.payload);
+    assert.ok(prompt.includes('at most ' + expectedLimit + ' findings'));
+    assert.ok(prompt.includes(changedLines + ' added and deleted lines'));
+    for (const count of [expectedLimit, expectedLimit + 1]) {
+      const findings = Array.from({ length: count }, (_, index) => ({
+        file: item.labels[0].path,
+        line: index + 1,
+        problem: 'Issue ' + index,
+        evidence: 'Source observation',
+        severity: 'Important',
+        ruleId: '',
+      }));
+      const result = await b.verify(prepared, { finalText: JSON.stringify({ findings }) });
+      assert.equal(result.details.changedLines, changedLines);
+      assert.equal(result.details.findingLimit, expectedLimit);
+      assert.equal(result.details.findingCount, count);
+      assert.equal(result.details.decisions.length, count);
+      assert.equal(result.score, 1);
+      assert.equal(result.passed, count === expectedLimit);
+    }
+  }
+});

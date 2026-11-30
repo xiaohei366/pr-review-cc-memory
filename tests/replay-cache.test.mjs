@@ -26,7 +26,7 @@ async function installOfflineCli(root, t) {
       "const cfg = args.find(x => x.startsWith('mcp_servers.workspace.args=')); const [, workspace] = JSON.parse(cfg.slice(cfg.indexOf('=')+1));",
       "assert.ok(!fs.existsSync(path.join(workspace,'.git'))); assert.ok(!fs.existsSync(path.join(workspace,'future-fix.txt')));",
       "const value = fs.readFileSync(path.join(workspace,'src/change.txt'),'utf8').trim(); assert.ok(prompt.includes('+'+value));",
-      "assert.ok(!prompt.includes('hidden-label')); assert.match(prompt,/at most 6 findings/i);",
+      "assert.ok(!prompt.includes('hidden-label')); assert.match(prompt,/at most 3 findings/i);",
       "fs.writeFileSync(args[args.indexOf('--output-last-message') + 1], JSON.stringify({findings:[]})); });",
     ].join('\n'),
     { mode: 0o755 },
@@ -140,6 +140,10 @@ test('Evaluator SDK runs only missing PRs across rolling cohorts and a promoted 
   const first = await evaluate('first', cases.slice(0, 3), [], 'Core review protocol');
   assert.deepEqual(first.ids, ['1', '2', '3']);
   assert.deepEqual(
+    first.provenance.cases.map(({ changedLines, findingLimit }) => [changedLines, findingLimit]),
+    [[1, 3], [2, 3], [2, 3]],
+  );
+  assert.deepEqual(
     first.provenance.cases.map((row) => row.cacheHit),
     [false, false, false],
   );
@@ -187,6 +191,8 @@ test('a retry reuses completed PRs from an otherwise failed SDK run', async (t) 
   t.after(() => rm(cache, { recursive: true, force: true }));
   const requests = ['a', 'b'].map((id) => ({
     taskId: id,
+    changedLines: 2,
+    findingLimit: 3,
     cacheKey: sha256(id),
     baseSha: 'base',
     headSha: 'head',
@@ -206,7 +212,7 @@ test('a retry reuses completed PRs from an otherwise failed SDK run', async (t) 
         scoreStatus: 'valid',
         cleanupStatus: 'cleaned',
         solve: { observations: requests.find((r) => r.taskId === taskId) },
-        verdict: { score: 1 },
+        verdict: { score: 1, details: { changedLines: 2, findingLimit: 3 } },
       })),
     },
   });
@@ -226,12 +232,19 @@ test('a retry reuses completed PRs from an otherwise failed SDK run', async (t) 
     ],
   );
   const file = join(cache, 'cases-v1', requests[0].cacheKey + '.json');
-  const wrong = JSON.parse(await readFile(file, 'utf8'));
-  wrong.record.solve.observations.headSha = 'wrong review snapshot';
-  wrong.recordDigest = sha256(JSON.stringify(wrong.record));
-  await writeFile(file, JSON.stringify(wrong));
-  await assert.rejects(
-    runCases(requests, cache, () => assert.fail('Unexpected SDK invocation')),
-    /Invalid replay cache entry for PR a/,
-  );
+  const original = JSON.parse(await readFile(file, 'utf8'));
+  for (const change of [
+    (record) => { record.solve.observations.headSha = 'wrong review snapshot'; },
+    (record) => { record.verdict.details.findingLimit = 6; },
+    (record) => { record.solve.observations.changedLines = 1; },
+  ]) {
+    const wrong = structuredClone(original);
+    change(wrong.record);
+    wrong.recordDigest = sha256(JSON.stringify(wrong.record));
+    await writeFile(file, JSON.stringify(wrong));
+    await assert.rejects(
+      runCases(requests, cache, () => assert.fail('Unexpected SDK invocation')),
+      /Invalid replay cache entry for PR a/,
+    );
+  }
 });

@@ -112,13 +112,19 @@ export async function publicDiff(directory, item, signal) {
     [...args, '--unified=3', range, '--'],
     signal,
   );
-  const paths = (
-    await git(directory, [...args, '--name-only', '-z', range, '--'], signal)
-  )
-    .split('\0')
-    .filter(Boolean);
+  // A NUL ends the filename; any tab or newline after the two count fields belongs to the path.
+  // --no-renames is shared with the patch above, so every record names exactly one file.
+  const stat = await git(directory, [...args, '--numstat', '-z', range, '--'], signal);
+  const paths = [];
+  let changedLines = 0;
+  for (const row of stat.split('\0').filter(Boolean)) {
+    const match = /^(?:(\d+)\t(\d+)|-\t-)\t([\s\S]+)$/.exec(row);
+    if (!match) throw Error('Invalid Git numstat record');
+    paths.push(match[3]);
+    if (match[1] !== undefined) changedLines += Number(match[1]) + Number(match[2]);
+  }
   if (!patch.trim() || !paths.length) throw Error('Empty replay diff');
-  return { patch, paths };
+  return { patch, paths, changedLines };
 }
 
 export async function readSkill(directory) {

@@ -1,6 +1,6 @@
 import { metricSelectorContract } from 'arsi';
 import { validateSkill } from '../application-skill/index.mjs';
-import { maxFindingsLimit } from '../../evaluator-plugin/benchmark.mjs';
+import { findingSummarySchemaId, validateFindingSummary } from '../evaluator-pr-review/measurement.mjs';
 
 function scalar(m, name) {
   const item = m.metrics[name];
@@ -10,11 +10,11 @@ function scalar(m, name) {
 }
 
 export function gate(before, after, epsilon) {
-  if (!Number.isSafeInteger(after.maxFindingsPerPr) || after.maxFindingsPerPr < 0)
-    throw Error('Missing or invalid maxFindingsPerPr');
+  if (!Number.isSafeInteger(after.overLimitPrCount) || after.overLimitPrCount < 0)
+    throw Error('Missing or invalid overLimitPrCount');
   const recallLoss = after.recall < before.recall - epsilon;
   const noiseGain = after.noise > before.noise + epsilon;
-  const overLimit = after.maxFindingsPerPr > maxFindingsLimit;
+  const overLimit = after.overLimitPrCount > 0;
   return { accepted: !recallLoss && !noiseGain && !overLimit, recallLoss, noiseGain, overLimit };
 }
 
@@ -27,17 +27,20 @@ async function ruleImpact(measurement, context) {
   return new Map(rows.filter(r => ids.has(r.ruleId)).map(r => [r.ruleId, r]));
 }
 
-async function regressionFeedback(outcome, before, after, context) {
+async function validatedSummary(measurement, context) {
+  const extension = measurement.extensions?.find(item => item.schemaId === findingSummarySchemaId);
+  if (!extension) throw Error('A fresh measurement with per-PR changed-line finding limits is required');
+  const summary = validateFindingSummary(await context.artifacts.readJson(extension.artifactRef));
+  if (summary.overLimitPrCount !== scalar(measurement, 'overLimitPrCount') ||
+      summary.maxFindingsPerPr !== scalar(measurement, 'maxFindingsPerPr'))
+    throw Error('Inconsistent per-PR finding limit metrics');
+  return summary;
+}
+
+async function regressionFeedback(outcome, before, after, summary, context) {
   const messages = [];
   if (outcome.overLimit) {
-    const extension = after.extensions.find(item => item.schemaId === 'cc-memory.finding-summary/v2');
-    if (!extension) throw Error('Missing per-PR finding counts for an over-limit candidate');
-    const summary = await context.artifacts.readJson(extension.artifactRef);
-    const breached = summary.perPr.filter(row => row.findingCount > maxFindingsLimit);
-    if (summary.limit !== maxFindingsLimit || !breached.length || breached.length !== summary.overLimitPrCount ||
-        Math.max(...breached.map(row => row.findingCount)) !== summary.maxFindingsPerPr ||
-        summary.maxFindingsPerPr !== scalar(after, 'maxFindingsPerPr'))
-      throw Error('Inconsistent per-PR finding limit summary');
+    const breached = summary.perPr.filter(row => row.findingCount > row.findingLimit);
     const counts = new Map();
     for (const row of breached) {
       for (const {ruleId, count} of row.ruleCounts) {
@@ -48,8 +51,8 @@ async function regressionFeedback(outcome, before, after, context) {
     const attribution = [...counts].sort(([a], [b]) => a.localeCompare(b))
       .map(([id, count]) => id + ' (' + count + ')').join(', ');
     messages.push('Over-limit replay PRs: ' + breached.length +
-      '. Maximum findings on one PR: ' + summary.maxFindingsPerPr +
-      ' (fixed limit ' + maxFindingsLimit + '). Findings attributed across those PRs: ' + attribution +
+      '. Findings/limit for each replay: ' + summary.perPr.map(row => row.findingCount + '/' + row.findingLimit).join(', ') +
+      '. Findings attributed across over-limit PRs: ' + attribution +
       '. Narrow overlapping checks and prioritize the highest-impact distinct findings.');
   }
   if (outcome.recallLoss || outcome.noiseGain) {
@@ -80,15 +83,20 @@ export const selectorDefinition = {
             throw new Error('Only complete measurements from this experiment can be selected');
         }
         if (before.comparisonKey !== after.comparisonKey) throw new Error('Replay conditions changed between candidates');
+        const [incumbentSummary, candidateSummary] = await Promise.all([before, after].map(m => validatedSummary(m, context)));
+        const changedLines = new Map(incumbentSummary.perPr.map(row => [row.prId, row.changedLines]));
+        if (candidateSummary.perPr.some(row => changedLines.get(row.prId) !== row.changedLines))
+          throw Error('Replay PRs or changed-line counts differ between candidates');
         const metrics = m => {
-          const result = { recall: scalar(m, 'recall'), noise: scalar(m, 'noise'), maxFindingsPerPr: scalar(m, 'maxFindingsPerPr') };
+          const result = { recall: scalar(m, 'recall'), noise: scalar(m, 'noise'),
+            maxFindingsPerPr: scalar(m, 'maxFindingsPerPr'), overLimitPrCount: scalar(m, 'overLimitPrCount') };
           const bytes = m.metrics.bytes;
           if (bytes?.status === 'available' && bytes.value.kind === 'scalar' && Number.isFinite(bytes.value.value))
             result.bytes = bytes.value.value;
           return result;
         };
         const old = metrics(before), next = metrics(after);
-        for (const name of ['recall', 'noise', 'maxFindingsPerPr']) {
+        for (const name of ['recall', 'noise', 'maxFindingsPerPr', 'overLimitPrCount']) {
           if (!before.metrics[name].definitionRef || before.metrics[name].definitionRef !== after.metrics[name].definitionRef)
             throw new Error('Incomparable metric definitions for ' + name);
         }
@@ -96,7 +104,7 @@ export const selectorDefinition = {
         const result = gate(old, next, epsilon);
         const accepted = result.accepted && before.candidateRef !== after.candidateRef;
         const reason = accepted ? 'Recall and noise passed their independent gates and every PR stayed within the finding limit.' :
-          result.accepted ? 'Incumbent is unchanged.' : await regressionFeedback(result, before, after, context);
+          result.accepted ? 'Incumbent is unchanged.' : await regressionFeedback(result, before, after, candidateSummary, context);
         const decisionRef = await services.artifacts.putJson({ schemaVersion: 'cc-memory.selection/v1', incumbentMeasurementRef, candidateMeasurementRef, before: old, after: next, epsilon, accepted, reason });
         return {
           accepted, reason, decisionRef, candidateFeasible: result.accepted,

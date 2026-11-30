@@ -1,8 +1,16 @@
 import { codexJson } from '../codex.mjs';
 import { loadCases, publicDiff } from './replay.mjs';
 
-export const scoringProtocol = 'historical-label-match/v2';
-export const maxFindingsLimit = 6;
+export const scoringProtocol = 'historical-label-match/v3';
+export const findingLimitPolicy = Object.freeze({ min: 3, max: 12, changedLinesPerFinding: 250 });
+
+export function findingLimit(changedLines) {
+  if (!Number.isSafeInteger(changedLines) || changedLines < 0)
+    throw Error('Expected a nonnegative integer changed-line count');
+  const { min, max, changedLinesPerFinding } = findingLimitPolicy;
+  return Math.min(max, Math.max(min, Math.ceil(changedLines / changedLinesPerFinding)));
+}
+
 const categories = ['matched', 'unmatched'];
 const schema = {
   type: 'object',
@@ -129,6 +137,8 @@ export function benchmark(config, ask = codexJson) {
       };
     },
     async verify(task, result, _session, signal) {
+      const { changedLines } = task.input.payload;
+      const limit = findingLimit(changedLines);
       const findings = JSON.parse(result.finalText).findings;
       const labels = task.verification.labels.filter(
         (l) => l.kind !== 'non_actionable',
@@ -159,8 +169,8 @@ export function benchmark(config, ask = codexJson) {
       return {
         score: details.confirmed ? details.hits / details.confirmed : 1,
         passed: details.hits === details.confirmed && !details.noise &&
-          details.findingCount <= maxFindingsLimit,
-        details: { ...details, decisions },
+          details.findingCount <= limit,
+        details: { ...details, changedLines, findingLimit: limit, decisions },
       };
     },
   };

@@ -1,9 +1,20 @@
 import { redact } from '../src/ingest/common.mjs';
+import { findingSummarySchemaId, validateFindingSummary } from '../src/arsi-plugin/evaluator-pr-review/measurement.mjs';
 
 export async function findingSummary(measurementRef, {facts, artifacts}) {
   const measurement = await facts.read('measurements', measurementRef);
-  const ref = measurement.extensions?.find(e => e.schemaId === 'cc-memory.finding-summary/v2');
-  return ref ? artifacts.readJson(ref.artifactRef) : null;
+  const ref = measurement.extensions?.find(e => e.schemaId === findingSummarySchemaId);
+  return ref ? validateFindingSummary(await artifacts.readJson(ref.artifactRef)) : null;
+}
+
+export function findingLimitSection(summary) {
+  return [
+    '## Finding limits by replay PR', '',
+    'The cap is four findings per 1,000 changed text lines, rounded up, with a minimum cap of three and a maximum of twelve.', '',
+    '| PR | Added + deleted lines | Findings | Limit |',
+    '| --- | ---: | ---: | ---: |',
+    ...summary.perPr.map(row => '| #' + row.prId + ' | ' + row.changedLines + ' | ' + row.findingCount + ' | ' + row.findingLimit + ' |'),
+  ].join('\n');
 }
 
 // Keep model-authored prose literal in GitHub Markdown, including mentions,

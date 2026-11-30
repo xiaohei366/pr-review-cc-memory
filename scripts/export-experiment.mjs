@@ -28,7 +28,7 @@ try {
     const cohort = [];
     for (const item of items.items) {
       const record = await artifacts.readJson(item.details.artifactRef);
-      const { hits, confirmed, noise, duplicates, unacted, unsupported, findingCount, unmatched } = record.verdict.details;
+      const { hits, confirmed, noise, duplicates, unacted, unsupported, findingCount, changedLines, findingLimit, unmatched } = record.verdict.details;
       const { headSha, mounted, loaded, trustedGuides, citedRuleIds, workspaceCalls } = record.solve.observations;
       const toolCounts = {};
       for (const call of workspaceCalls ?? []) {
@@ -36,7 +36,7 @@ try {
           toolCounts[call.tool] = (toolCounts[call.tool] ?? 0) + 1;
       }
       cohort.push({ pr: item.id, hits, confirmed, noise, duplicates, unacted, unsupported,
-        findingCount, unmatched: unmatched?.map(({file,line,summary}) => ({file:redact(file),line,summary:redact(summary)})),
+        findingCount, changedLines, findingLimit, unmatched: unmatched?.map(({file,line,summary}) => ({file:redact(file),line,summary:redact(summary)})),
         headSha, mounted, loaded, trustedGuides, citedRuleIds, successfulWorkspaceToolCalls: workspaceCalls && toolCounts });
     }
     const attribution = m.extensions?.find(e => e.schemaId === 'cc-memory.rule-attribution/v1');

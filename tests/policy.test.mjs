@@ -66,49 +66,69 @@ test('canonical initialization and commits preserve the trusted review protocol 
   assert.equal(recorded,2);
 });
 
-test('recall and noise gate independently, including equal-quality skill growth', () => {
-  const baseline = { recall: 0.5, noise: 1, bytes: 100, maxFindingsPerPr: 6 };
-  const accepts = (changes) => gate(baseline, { ...baseline, ...changes }, 0).accepted;
+test('recall, noise and size-aware finding limits gate independently', () => {
+  const baseline = { recall: 0.5, noise: 1, bytes: 100, maxFindingsPerPr: 6, overLimitPrCount: 0 };
+  const accepts = changes => gate(baseline, { ...baseline, ...changes }, 0).accepted;
   assert.equal(accepts({ noise: 0, recall: 0.49 }), false);
   assert.equal(accepts({ noise: 2, recall: 1 }), false);
-  assert.equal(accepts({ bytes: 101 }), true);
-  assert.equal(accepts({ maxFindingsPerPr: 7, noise: 0, recall: 1 }), false);
-  assert.equal(gate({...baseline,maxFindingsPerPr:8},baseline,0).accepted,true);
-  assert.equal(gate(baseline,{...baseline,maxFindingsPerPr:7},1).accepted,false);
-  assert.equal(accepts({ bytes: 99 }), true);
-  assert.equal(accepts({ recall: 0.6, bytes: 200 }), true);
+  assert.equal(accepts({ maxFindingsPerPr: 12, bytes: 101 }), true);
+  assert.equal(accepts({ maxFindingsPerPr: 4, overLimitPrCount: 1, noise: 0, recall: 1 }), false);
+  assert.equal(gate({ ...baseline, overLimitPrCount: 1 }, baseline, 0).accepted, true);
+  assert.equal(gate(baseline, { ...baseline, overLimitPrCount: 1 }, 1).accepted, false);
+  assert.throws(() => accepts({ overLimitPrCount: undefined }), /Missing or invalid overLimitPrCount/);
 });
 
-test('the selector rejects over-limit candidates and supplies aggregate rule counts without held-out text',async()=>{
-  const measure=(candidateRef,peak)=>({
-    candidateRef, experimentId:'experiment', coverage:'complete', status:'succeeded', comparisonKey:'same',
-    metrics:Object.fromEntries(Object.entries({recall:1,noise:0,bytes:220,maxFindingsPerPr:peak}).map(([key,value])=>
-      [key,{status:'available',definitionRef:key,value:{kind:'scalar',value}}])),
-    extensions:[{schemaId:'cc-memory.finding-summary/v2',artifactRef:'summary'}],
+test('the selector checks each PR limit and reports the counts without held-out identities or findings', async () => {
+  const row = (id, changedLines, findingLimit, counts) => ({
+    prId: 'HIDDEN-PR-' + id, changedLines, findingLimit,
+    findingCount: counts.reduce((sum, [, n]) => sum + n, 0),
+    ruleCounts: counts.map(([ruleId, count]) => ({ ruleId, count })), unmatched: [],
   });
-  const incumbent=measure('a',3),candidate=measure('b',9);
-  const summary={limit:6,maxFindingsPerPr:9,overLimitPrCount:2,perPr:[
-    {prId:'HIDDEN-PR-1',findingCount:9,ruleCounts:[{ruleId:'check-one',count:4},{ruleId:'',count:5}],unmatched:[{summary:'HIDDEN-TEXT'}]},
-    {prId:'HIDDEN-PR-2',findingCount:7,ruleCounts:[{ruleId:'check-two',count:7}],unmatched:[]},
-    {prId:'HIDDEN-PR-3',findingCount:1,ruleCounts:[{ruleId:'ignore-passing-row',count:1}],unmatched:[]},
-  ]};
-  const context={experimentId:'experiment',readMeasurement:async ref=>ref==='before'?incumbent:candidate,
-    artifacts:{readJson:async ref=>{assert.equal(ref,'summary');return summary;}}};
-  const selector=await selectorDefinition.create({epsilon:1},{artifacts:{putJson:async()=> 'decision'}});
-  const select=()=>selector.execute({incumbentMeasurementRef:'before',candidateMeasurementRef:'after'},context);
-  const rejected=await select();
-  assert.equal(rejected.candidateFeasible,false);
-  assert.equal(rejected.accepted,false);
-  assert.equal(rejected.selectedCandidateRef,'a');
-  for(const expected of ['Over-limit replay PRs: 2','9 (fixed limit 6)','check-one (4)','check-two (7)','(general review) (5)'])
+  const makeSummary = perPr => ({
+    perPr, maxFindingsPerPr: Math.max(...perPr.map(r => r.findingCount)),
+    overLimitPrCount: perPr.filter(r => r.findingCount > r.findingLimit).length,
+    unmatchedCount: perPr.reduce((n, r) => n + r.unmatched.length, 0),
+  });
+  const small = row(1, 20, 3, [['check-one', 2], ['', 2]]);
+  const medium = row(2, 1450, 6, [['check-two', 7]]);
+  const large = row(3, 4300, 12, [['ignore-passing-row', 12]]);
+  small.unmatched.push({summary:'HIDDEN-TEXT'});
+  const baseline = makeSummary([row(1, 20, 3, []), row(2, 1450, 6, []), large]);
+  const summaries = { a: baseline, b: makeSummary([small, medium, large]) };
+  const measure = candidateRef => {
+    const { maxFindingsPerPr, overLimitPrCount } = summaries[candidateRef];
+    return { candidateRef, experimentId: 'experiment', coverage: 'complete', status: 'succeeded', comparisonKey: 'same',
+      metrics: Object.fromEntries(Object.entries({recall:1, noise:0, bytes:220, maxFindingsPerPr, overLimitPrCount})
+        .map(([key, value]) => [key, {status:'available', definitionRef:key, value:{kind:'scalar', value}}])),
+      extensions: [{schemaId:'cc-memory.finding-summary/v3', artifactRef:candidateRef}],
+    };
+  };
+  const incumbent = measure('a');
+  let candidate = measure('b');
+  const context = {experimentId:'experiment', readMeasurement:async ref => ref === 'before' ? incumbent : candidate,
+    artifacts:{readJson:async ref => summaries[ref]}};
+  const selector = await selectorDefinition.create({epsilon:1}, {artifacts:{putJson:async () => 'decision'}});
+  const select = () => selector.execute({incumbentMeasurementRef:'before',candidateMeasurementRef:'after'}, context);
+  const rejected = await select();
+  assert.equal(rejected.candidateFeasible, false);
+  assert.equal(rejected.accepted, false);
+  assert.equal(rejected.selectedCandidateRef, 'a');
+  for (const expected of ['Over-limit replay PRs: 2', '4/3', '7/6', '12/12', 'check-one (2)', 'check-two (7)', '(general review) (2)'])
     assert.ok(rejected.reason.includes(expected));
-  assert.doesNotMatch(rejected.reason,/HIDDEN|ignore-passing-row/);
-  candidate.metrics.maxFindingsPerPr.value.value=6;
-  assert.equal((await select()).accepted,true);
-  candidate.metrics.noise.definitionRef='legacy-noise';
-  await assert.rejects(select(),/Incomparable metric definitions/);
+  assert.doesNotMatch(rejected.reason, /HIDDEN|ignore-passing-row/);
+
+  candidate.metrics.overLimitPrCount.value.value = 0;
+  await assert.rejects(select(), /Inconsistent per-PR finding limit metrics/);
+  summaries.b = makeSummary([row(1, 20, 3, [['check-one', 3]]), row(2, 1450, 6, [['check-two', 6]]), large]);
+  candidate = measure('b');
+  assert.equal((await select()).accepted, true);
+  candidate.extensions[0].schemaId = 'cc-memory.finding-summary/v2';
+  await assert.rejects(select(), /fresh measurement/);
+  candidate = measure('b');
+  candidate.metrics.noise.definitionRef = 'legacy-noise';
+  await assert.rejects(select(), /Incomparable metric definitions/);
   delete candidate.metrics.maxFindingsPerPr;
-  await assert.rejects(select(),/Missing scalar maxFindingsPerPr/);
+  await assert.rejects(select(), /Missing scalar maxFindingsPerPr/);
 });
 
 test('native Policy repairs a rejected candidate with rule-only feedback and stops on promotion', async (t) => {

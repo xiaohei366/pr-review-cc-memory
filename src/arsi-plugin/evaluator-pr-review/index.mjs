@@ -5,7 +5,7 @@ import { agentbenchContract } from 'arsi';
 import { Evaluator } from 'arsi-evaluator';
 import { defaultModel, defaultEffort } from '../../codex.mjs';
 import { evaluationScope } from '../../evaluator-plugin/accounting.mjs';
-import { scoringProtocol } from '../../evaluator-plugin/benchmark.mjs';
+import { findingLimitPolicy, scoringProtocol } from '../../evaluator-plugin/benchmark.mjs';
 import { readReviewInput } from '../../evaluator-plugin/review-input.mjs';
 import { reviewProtocol } from '../../review-layout.mjs';
 import {
@@ -127,6 +127,7 @@ async function create(config) {
       const useSkill = review.protocol === reviewProtocol;
       const execution = {
         scoringProtocol,
+        findingLimitPolicy,
         model: defaultModel,
         effort: defaultEffort,
         temperature: 'native-cli-default',
